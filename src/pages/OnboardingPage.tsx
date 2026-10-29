@@ -1,6 +1,5 @@
 import { ArrowLeft } from "lucide-react";
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { useApp } from "../app/AppProvider";
 import { GoalForm } from "../components/GoalForm";
 import { ProfileForm } from "../components/ProfileForm";
@@ -9,7 +8,6 @@ import { todayKey } from "../domain/date";
 import type { MacroTargets } from "../domain/types";
 
 export function OnboardingPage() {
-  const navigate = useNavigate();
   const { showToast } = useApp();
   const [step, setStep] = useState<1 | 2>(1);
   const [profileInput, setProfileInput] = useState<ProfileInput | null>(null);
@@ -23,7 +21,6 @@ export function OnboardingPage() {
       await repository.saveProfile(profileInput);
       await repository.saveGoalForDate(targets, todayKey());
       showToast("档案已建立，开始记录今天吧");
-      navigate("/today", { replace: true });
     } catch {
       showToast("保存失败，请稍后重试", "error");
     }

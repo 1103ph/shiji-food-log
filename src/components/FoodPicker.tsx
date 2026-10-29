@@ -1,4 +1,4 @@
-import { Check, Search } from "lucide-react";
+import { Check, Minus, Plus, Search } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { foodCalories, formatNutrient } from "../domain/nutrition";
@@ -14,7 +14,13 @@ interface FoodPickerProps {
   onClose: () => void;
 }
 
-const presetQuantities = [0.5, 1, 1.5, 2];
+const MIN_QUANTITY = 0.01;
+const MAX_QUANTITY = 99;
+const STEP = 0.25;
+
+function normalizeQuantity(value: number): number {
+  return Math.min(MAX_QUANTITY, Math.max(MIN_QUANTITY, Math.round(value * 100) / 100));
+}
 
 export function FoodPicker({ meal, foods, entries, onSetQuantity, onRemove, onClose }: FoodPickerProps) {
   const [query, setQuery] = useState("");
@@ -35,17 +41,25 @@ export function FoodPicker({ meal, foods, entries, onSetQuantity, onRemove, onCl
     return quantities[food.id] ?? formatNutrient(entry?.quantity ?? 1, 2);
   };
 
-  const optionsFor = (value: string): string[] => {
-    const numericValue = Number(value);
-    const values = presetQuantities.includes(numericValue)
-      ? presetQuantities.map((quantity) => formatNutrient(quantity, 2))
-      : [...presetQuantities.map((quantity) => formatNutrient(quantity, 2)), value];
-    return [...new Set(values)];
+  const commitQuantity = (food: Food, value: number, entry: DailyEntry | undefined) => {
+    const normalized = normalizeQuantity(value);
+    const nextValue = formatNutrient(normalized, 2);
+    setQuantities((current) => ({ ...current, [food.id]: nextValue }));
+    if (entry) void onSetQuantity(food.id, normalized);
+    return normalized;
   };
 
   const changeQuantity = (food: Food, value: string, entry: DailyEntry | undefined) => {
     setQuantities((current) => ({ ...current, [food.id]: value }));
-    if (entry) void onSetQuantity(food.id, Number(value));
+    const numericValue = Number(value);
+    if (value.trim() !== "" && Number.isFinite(numericValue) && numericValue > 0) {
+      if (entry) void onSetQuantity(food.id, normalizeQuantity(numericValue));
+    }
+  };
+
+  const stepQuantity = (food: Food, entry: DailyEntry | undefined, direction: -1 | 1) => {
+    const current = Number(quantityFor(food, entry));
+    commitQuantity(food, (Number.isFinite(current) ? current : 1) + STEP * direction, entry);
   };
 
   return (
@@ -79,7 +93,7 @@ export function FoodPicker({ meal, foods, entries, onSetQuantity, onRemove, onCl
                   aria-label={`${isSelected ? "移除" : "添加"}${food.name}`}
                   onClick={() => {
                     if (entry) void onRemove(entry.id);
-                    else void onSetQuantity(food.id, Number(quantity));
+                    else void onSetQuantity(food.id, normalizeQuantity(Number(quantity) || 1));
                   }}
                 >
                   {isSelected ? <Check size={16} /> : null}
@@ -88,24 +102,34 @@ export function FoodPicker({ meal, foods, entries, onSetQuantity, onRemove, onCl
                   <strong>{food.name}</strong>
                   <small>1 {food.unit} · {formatNutrient(foodCalories(food), 0)} kcal</small>
                 </span>
-                <label className="picker-row__quantity">
-                  <span className="visually-hidden">{food.name}份数</span>
-                  <select
-                    aria-label={`设置${food.name}份数`}
-                    value={quantity}
-                    onChange={(event) => changeQuantity(food, event.target.value, entry)}
-                  >
-                    {optionsFor(quantity).map((value) => (
-                      <option key={value} value={value}>{value} 份</option>
-                    ))}
-                  </select>
-                </label>
+                <div className="picker-quantity">
+                  <button type="button" onClick={() => stepQuantity(food, entry, -1)} aria-label={`减少${food.name}份数`}>
+                    <Minus size={12} />
+                  </button>
+                  <label>
+                    <input
+                      aria-label={`设置${food.name}份数`}
+                      inputMode="decimal"
+                      min={MIN_QUANTITY}
+                      max={MAX_QUANTITY}
+                      step={STEP}
+                      type="number"
+                      value={quantity}
+                      onChange={(event) => changeQuantity(food, event.target.value, entry)}
+                      onBlur={() => commitQuantity(food, Number(quantity) || 1, entry)}
+                    />
+                    <span>份</span>
+                  </label>
+                  <button type="button" onClick={() => stepQuantity(food, entry, 1)} aria-label={`增加${food.name}份数`}>
+                    <Plus size={12} />
+                  </button>
+                </div>
               </article>
             );
           })}
         </div>
       )}
-      <p className="picker-hint">先选择份数，再勾选食物；记录后仍可点击餐次中的份数继续修改。</p>
+      <p className="picker-hint">份数支持直接输入任意数值，使用加减按钮时每次调整 0.25 份。</p>
     </Modal>
   );
 }

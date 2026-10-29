@@ -47,7 +47,7 @@ test("records a meal with a chosen quantity, persists it and shows history", asy
   await expect(page.getByRole("button", { name: "编辑坚持事件健身" })).toContainText("30");
 
   await page.getByRole("button", { name: "添加早餐食物" }).click();
-  await page.getByLabel("设置鸡胸肉份数").selectOption("0.5");
+  await page.getByLabel("设置鸡胸肉份数").fill("0.5");
   await page.getByRole("checkbox", { name: "添加鸡胸肉" }).click();
   await page.getByRole("button", { name: "关闭" }).click();
 

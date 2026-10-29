@@ -59,13 +59,15 @@ describe("DayPage", () => {
 
     await user.click(screen.getByRole("button", { name: "添加早餐食物" }));
     expect(screen.getByRole("dialog", { name: "添加到早餐" })).toBeInTheDocument();
-    await user.selectOptions(screen.getByLabelText("设置鸡胸肉份数"), "0.5");
+    const pickerQuantity = screen.getByLabelText("设置鸡胸肉份数");
+    await user.clear(pickerQuantity);
+    await user.type(pickerQuantity, "0.75");
     await user.click(screen.getByRole("checkbox", { name: "添加鸡胸肉" }));
 
     await waitFor(async () => {
       const entries = await repository.getEntriesForDate(date);
       expect(entries).toHaveLength(1);
-      expect(entries[0].quantity).toBe(0.5);
+      expect(entries[0].quantity).toBe(0.75);
     });
 
     await user.click(screen.getByRole("button", { name: "关闭" }));
