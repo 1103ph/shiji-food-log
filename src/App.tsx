@@ -1,6 +1,8 @@
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppProvider, useApp } from "./app/AppProvider";
 import { AppLayout } from "./components/AppLayout";
+import { todayKey } from "./domain/date";
+import { DayPage } from "./pages/DayPage";
 import { FoodsPage } from "./pages/FoodsPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
@@ -34,8 +36,8 @@ function AppRoutes() {
     <Routes>
       <Route path="/onboarding" element={<OnboardingRoute />} />
       <Route element={<ProtectedLayout />}>
-        <Route path="/today" element={<PlaceholderPage eyebrow="每日记录" title="今日" description="按餐次记录今天的饮食。" />} />
-        <Route path="/day/:date" element={<PlaceholderPage eyebrow="每日记录" title="饮食详情" description="查看和修改这一天的记录。" />} />
+        <Route path="/today" element={<Navigate to={`/day/${todayKey()}`} replace />} />
+        <Route path="/day/:date" element={<DayPage />} />
         <Route path="/history" element={<PlaceholderPage eyebrow="趋势回顾" title="历史" description="查看过去记录和营养趋势。" />} />
         <Route path="/foods" element={<FoodsPage />} />
         <Route path="/profile" element={<ProfilePage />} />

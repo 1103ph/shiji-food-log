@@ -33,6 +33,6 @@ describe("App onboarding", () => {
       expect(await repository.getProfile()).toMatchObject({ nickname: "小庞" });
       expect((await repository.getGoalForDate(todayKey()))?.protein).toBe(150);
     });
-    expect(await screen.findByRole("heading", { name: "今日" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "今天" })).toBeInTheDocument();
   });
 });
