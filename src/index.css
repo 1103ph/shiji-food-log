@@ -1523,3 +1523,248 @@ h2 {
     grid-template-columns: 1fr;
   }
 }
+
+.trend-card {
+  margin-bottom: 18px;
+  padding: 22px;
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 85% -10%, rgba(188, 209, 139, 0.22), transparent 18rem),
+    linear-gradient(145deg, #2c4b3b, #1f372d);
+  color: #fff;
+  box-shadow: 0 24px 58px rgba(34, 57, 44, 0.22);
+}
+
+.trend-card__header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.trend-card .eyebrow {
+  color: rgba(255, 255, 255, 0.52);
+}
+
+.trend-card h2 {
+  margin: 0;
+  font-size: 20px;
+}
+
+.range-tabs {
+  display: flex;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 11px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.range-tabs button {
+  padding: 5px 7px;
+  border: none;
+  border-radius: 8px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.52);
+  font-size: 8px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.range-tabs button.is-active {
+  background: rgba(255, 255, 255, 0.16);
+  color: #fff;
+}
+
+.metric-tabs {
+  display: flex;
+  gap: 7px;
+  margin: 17px 0 10px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.metric-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.metric-tabs button {
+  flex: 0 0 auto;
+  padding: 6px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 10px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.metric-tabs button.is-active {
+  border-color: rgba(255, 255, 255, 0.25);
+  background: rgba(255, 255, 255, 0.13);
+  color: #fff;
+}
+
+.trend-chart {
+  position: relative;
+  min-height: 280px;
+  margin-top: 5px;
+}
+
+.trend-chart .recharts-wrapper {
+  outline: none;
+}
+
+.trend-chart__empty {
+  position: absolute;
+  inset: 44px 15px 38px;
+  display: grid;
+  place-items: center;
+  border-radius: 16px;
+  background: rgba(30, 51, 41, 0.34);
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.trend-chart__legend {
+  display: flex;
+  justify-content: center;
+  gap: 18px;
+  margin-top: -12px;
+  color: rgba(255, 255, 255, 0.52);
+  font-size: 9px;
+}
+
+.trend-chart__legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.trend-chart__legend i {
+  display: inline-block;
+  width: 13px;
+  height: 3px;
+  border-radius: 999px;
+}
+
+.trend-chart__legend i.is-target {
+  height: 2px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.45) 0 3px, transparent 3px 6px);
+}
+
+.chart-tooltip {
+  display: grid;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 12px;
+  background: rgba(27, 47, 37, 0.94);
+  color: #fff;
+  box-shadow: 0 10px 26px rgba(18, 31, 24, 0.24);
+  backdrop-filter: blur(10px);
+}
+
+.chart-tooltip span,
+.chart-tooltip small {
+  color: rgba(255, 255, 255, 0.58);
+  font-size: 9px;
+}
+
+.chart-tooltip strong {
+  font-size: 13px;
+}
+
+.history-section {
+  padding: 21px;
+  border: 1px solid var(--line);
+  border-radius: 25px;
+  background: rgba(255, 255, 255, 0.72);
+}
+
+.history-section .section-heading {
+  margin-bottom: 14px;
+}
+
+.history-list {
+  display: grid;
+  gap: 9px;
+}
+
+.history-card {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid rgba(55, 83, 66, 0.09);
+  border-radius: 17px;
+  background: #fafaf6;
+  color: inherit;
+  text-decoration: none;
+  transition: background 160ms ease, transform 160ms ease;
+}
+
+.history-card:active {
+  transform: scale(0.99);
+}
+
+.history-card__date {
+  display: grid;
+  flex: 1;
+  gap: 3px;
+}
+
+.history-card__date strong {
+  font-size: 12px;
+}
+
+.history-card__date span,
+.history-card__summary span {
+  color: var(--muted);
+  font-size: 9px;
+}
+
+.history-card__summary {
+  display: grid;
+  flex: 1;
+  justify-items: end;
+  gap: 3px;
+  text-align: right;
+}
+
+.history-card__summary strong {
+  color: var(--green-dark);
+  font-size: 13px;
+}
+
+.history-card > svg {
+  flex: 0 0 auto;
+  color: #9aa79f;
+}
+
+@media (max-width: 560px) {
+  .trend-card__header {
+    flex-direction: column;
+  }
+
+  .range-tabs {
+    width: 100%;
+  }
+
+  .range-tabs button {
+    flex: 1;
+  }
+
+  .history-card {
+    flex-wrap: wrap;
+  }
+
+  .history-card__summary {
+    flex-basis: 100%;
+    justify-items: start;
+    padding-left: 0;
+    text-align: left;
+  }
+}

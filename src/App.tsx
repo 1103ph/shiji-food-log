@@ -4,6 +4,7 @@ import { AppLayout } from "./components/AppLayout";
 import { todayKey } from "./domain/date";
 import { DayPage } from "./pages/DayPage";
 import { FoodsPage } from "./pages/FoodsPage";
+import { HistoryPage } from "./pages/HistoryPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { ProfilePage } from "./pages/ProfilePage";
@@ -38,7 +39,7 @@ function AppRoutes() {
       <Route element={<ProtectedLayout />}>
         <Route path="/today" element={<Navigate to={`/day/${todayKey()}`} replace />} />
         <Route path="/day/:date" element={<DayPage />} />
-        <Route path="/history" element={<PlaceholderPage eyebrow="趋势回顾" title="历史" description="查看过去记录和营养趋势。" />} />
+        <Route path="/history" element={<HistoryPage />} />
         <Route path="/foods" element={<FoodsPage />} />
         <Route path="/profile" element={<ProfilePage />} />
       </Route>
