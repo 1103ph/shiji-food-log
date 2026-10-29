@@ -1,0 +1,32 @@
+import type { BackupPayload } from "../domain/types";
+
+export function parseBackupJson(text: string): BackupPayload {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new Error("备份文件不是有效的 JSON");
+  }
+
+  if (!value || typeof value !== "object") throw new Error("备份文件格式不正确");
+  const payload = value as Partial<BackupPayload>;
+  if (payload.version !== 1) throw new Error("不支持该备份文件版本");
+  if (!Array.isArray(payload.goals) || !Array.isArray(payload.foods) || !Array.isArray(payload.entries)) {
+    throw new Error("备份文件缺少必要数据");
+  }
+  if (payload.profile !== null && (typeof payload.profile !== "object" || payload.profile?.id !== "me")) {
+    throw new Error("备份中的个人档案格式不正确");
+  }
+
+  return payload as BackupPayload;
+}
+
+export function downloadBackup(payload: BackupPayload): void {
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = `食记备份-${payload.exportedAt.slice(0, 10)}.json`;
+  anchor.click();
+  URL.revokeObjectURL(url);
+}

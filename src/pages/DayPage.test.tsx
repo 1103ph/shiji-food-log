@@ -70,6 +70,6 @@ describe("DayPage", () => {
       const entries = await repository.getEntriesForDate(date);
       expect(entries[0].quantity).toBe(0.5);
     });
-    expect(screen.getByText("剩余 1862 kcal")).toBeInTheDocument();
+    expect(await screen.findByText("剩余 1862 kcal")).toBeInTheDocument();
   });
 });

@@ -1,13 +1,14 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppProvider, useApp } from "./app/AppProvider";
 import { AppLayout } from "./components/AppLayout";
 import { todayKey } from "./domain/date";
 import { DayPage } from "./pages/DayPage";
 import { FoodsPage } from "./pages/FoodsPage";
-import { HistoryPage } from "./pages/HistoryPage";
 import { OnboardingPage } from "./pages/OnboardingPage";
-import { PlaceholderPage } from "./pages/PlaceholderPage";
 import { ProfilePage } from "./pages/ProfilePage";
+
+const HistoryPage = lazy(() => import("./pages/HistoryPage").then((module) => ({ default: module.HistoryPage })));
 
 function LoadingScreen() {
   return (
@@ -16,6 +17,10 @@ function LoadingScreen() {
       <p>正在打开你的饮食记录…</p>
     </main>
   );
+}
+
+function PageLoading() {
+  return <div className="empty-card">正在加载趋势图…</div>;
 }
 
 function ProtectedLayout() {
@@ -39,7 +44,14 @@ function AppRoutes() {
       <Route element={<ProtectedLayout />}>
         <Route path="/today" element={<Navigate to={`/day/${todayKey()}`} replace />} />
         <Route path="/day/:date" element={<DayPage />} />
-        <Route path="/history" element={<HistoryPage />} />
+        <Route
+          path="/history"
+          element={
+            <Suspense fallback={<PageLoading />}>
+              <HistoryPage />
+            </Suspense>
+          }
+        />
         <Route path="/foods" element={<FoodsPage />} />
         <Route path="/profile" element={<ProfilePage />} />
       </Route>

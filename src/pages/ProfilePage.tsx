@@ -1,8 +1,9 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { Pencil, Target, UserRound } from "lucide-react";
-import { useState } from "react";
+import { Download, Pencil, Target, Upload, UserRound } from "lucide-react";
+import { useRef, useState, type ChangeEvent } from "react";
 import { useApp } from "../app/AppProvider";
 import { GoalForm } from "../components/GoalForm";
+import { downloadBackup, parseBackupJson } from "../data/backup";
 import { Modal } from "../components/Modal";
 import { PageHeader } from "../components/PageHeader";
 import { ProfileForm } from "../components/ProfileForm";
@@ -19,6 +20,7 @@ export function ProfilePage() {
   const { profile, showToast } = useApp();
   const goal = useLiveQuery(() => repository.getGoalForDate(todayKey()), []);
   const [editing, setEditing] = useState<"profile" | "goal" | null>(null);
+  const importInput = useRef<HTMLInputElement>(null);
 
   if (!profile) return null;
 
@@ -93,6 +95,59 @@ export function ProfilePage() {
           </button>
         )}
         <p className="section-note">修改目标只影响今天及以后，过去记录保持原样。</p>
+      </section>
+
+      <section className="section-card data-card">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">本机数据</p>
+            <h2>备份与恢复</h2>
+          </div>
+          <Download size={20} />
+        </div>
+        <p className="section-note">导出文件包含档案、目标历史、食物和全部每日记录。导入会覆盖当前数据。</p>
+        <div className="data-actions">
+          <button
+            className="secondary-button"
+            type="button"
+            onClick={async () => {
+              try {
+                downloadBackup(await repository.exportBackup());
+                showToast("备份文件已导出");
+              } catch {
+                showToast("导出失败，请重试", "error");
+              }
+            }}
+          >
+            <Download size={16} /> 导出 JSON
+          </button>
+          <button className="ghost-button" type="button" onClick={() => importInput.current?.click()}>
+            <Upload size={16} /> 导入备份
+          </button>
+          <input
+            ref={importInput}
+            className="visually-hidden"
+            aria-label="选择备份文件"
+            type="file"
+            accept="application/json,.json"
+            onChange={(event: ChangeEvent<HTMLInputElement>) => {
+              const file = event.target.files?.[0];
+              if (!file) return;
+              void (async () => {
+                try {
+                  const payload = parseBackupJson(await file.text());
+                  if (!window.confirm("导入会覆盖当前全部数据，是否继续？")) return;
+                  await repository.importBackup(payload);
+                  showToast("备份已恢复");
+                } catch (error) {
+                  showToast(error instanceof Error ? error.message : "导入失败", "error");
+                } finally {
+                  event.target.value = "";
+                }
+              })();
+            }}
+          />
+        </div>
       </section>
 
       {editing === "profile" ? (
