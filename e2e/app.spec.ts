@@ -1,8 +1,17 @@
 import { expect, test } from "@playwright/test";
 
-test("records a meal, persists it and shows it in history", async ({ page }) => {
+function localDateKey(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+test("records a meal with a chosen quantity, persists it and shows history", async ({ page }) => {
   page.on("pageerror", (error) => console.log("PAGE_ERROR:", error.message));
-  page.on("console", (message) => { if (message.type() === "error") console.log("CONSOLE_ERROR:", message.text()); });
+  page.on("console", (message) => {
+    if (message.type() === "error") console.log("CONSOLE_ERROR:", message.text());
+  });
   await page.goto("/");
 
   await expect(page.getByRole("heading", { name: "先建立你的饮食档案" })).toBeVisible();
@@ -26,18 +35,31 @@ test("records a meal, persists it and shows it in history", async ({ page }) => 
   await page.getByRole("button", { name: "保存食物" }).click();
   await expect(page.getByRole("heading", { name: "鸡胸肉" })).toBeVisible();
 
+  await page.getByRole("link", { name: "我的" }).click();
+  await page.getByRole("button", { name: "添加坚持事件" }).click();
+  await page.getByLabel("事件名称").fill("健身");
+  const start = new Date();
+  start.setDate(start.getDate() - 29);
+  await page.getByLabel("开始日期").fill(localDateKey(start));
+  await page.getByRole("button", { name: "保存事件" }).click();
+
   await page.getByRole("link", { name: "今日" }).click();
+  await expect(page.getByRole("button", { name: "编辑坚持事件健身" })).toContainText("30");
+
   await page.getByRole("button", { name: "添加早餐食物" }).click();
+  await page.getByLabel("设置鸡胸肉份数").selectOption("0.5");
   await page.getByRole("checkbox", { name: "添加鸡胸肉" }).click();
   await page.getByRole("button", { name: "关闭" }).click();
-  await page.getByRole("button", { name: "修改鸡胸肉份数" }).click();
-  await page.getByRole("button", { name: "0.5 份" }).click();
 
   await expect(page.getByText("剩余 1862 kcal")).toBeVisible();
+  await page.getByRole("button", { name: "修改鸡胸肉份数" }).click();
+  await page.getByRole("button", { name: "1.5 份" }).click();
+  await expect(page.getByText("剩余 1705 kcal")).toBeVisible();
+
   await page.reload();
   await expect(page.getByRole("heading", { name: "今天", exact: true })).toBeVisible();
   await expect(page.getByText("鸡胸肉")).toBeVisible();
-  await expect(page.getByRole("button", { name: "修改鸡胸肉份数" })).toHaveText(/0\.5/);
+  await expect(page.getByRole("button", { name: "修改鸡胸肉份数" })).toHaveText(/1\.5/);
 
   await page.screenshot({ path: "test-results/today-page.png", fullPage: true });
 

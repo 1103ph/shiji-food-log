@@ -1,14 +1,16 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { Download, Pencil, Target, Upload, UserRound } from "lucide-react";
+import { Download, Flame, Pencil, Target, Trash2, Upload, UserRound } from "lucide-react";
 import { useRef, useState, type ChangeEvent } from "react";
+import { useLocation } from "react-router-dom";
 import { useApp } from "../app/AppProvider";
 import { GoalForm } from "../components/GoalForm";
 import { downloadBackup, parseBackupJson } from "../data/backup";
 import { Modal } from "../components/Modal";
 import { PageHeader } from "../components/PageHeader";
 import { ProfileForm } from "../components/ProfileForm";
+import { StreakForm } from "../components/StreakForm";
 import { repository } from "../data/repository";
-import { todayKey } from "../domain/date";
+import { formatFullDate, inclusiveDaysSince, todayKey } from "../domain/date";
 import { goalCalories } from "../domain/nutrition";
 import type { MacroTargets } from "../domain/types";
 
@@ -18,8 +20,12 @@ function sexLabel(sex: string): string {
 
 export function ProfilePage() {
   const { profile, showToast } = useApp();
+  const location = useLocation();
   const goal = useLiveQuery(() => repository.getGoalForDate(todayKey()), []);
-  const [editing, setEditing] = useState<"profile" | "goal" | null>(null);
+  const [editing, setEditing] = useState<"profile" | "goal" | "streak" | null>(
+    (location.state as { editStreak?: boolean } | null)?.editStreak ? "streak" : null,
+  );
+  const streakEvent = useLiveQuery(() => repository.getStreakEvent(), []);
   const importInput = useRef<HTMLInputElement>(null);
 
   if (!profile) return null;
@@ -97,6 +103,50 @@ export function ProfilePage() {
         <p className="section-note">修改目标只影响今天及以后，过去记录保持原样。</p>
       </section>
 
+      <section className="section-card streak-settings" id="streak-settings">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">坚持事件</p>
+            <h2>{streakEvent ? streakEvent.name : "还没有设置"}</h2>
+          </div>
+          <Flame size={20} />
+        </div>
+        {streakEvent ? (
+          <div className="streak-settings__content">
+            <div className="streak-settings__days">
+              <strong>{inclusiveDaysSince(streakEvent.startDate, todayKey())}</strong>
+              <span>天</span>
+            </div>
+            <div className="streak-settings__copy">
+              <p>从 {formatFullDate(streakEvent.startDate)} 开始</p>
+              <span>今日页会展示这个坚持天数。</span>
+            </div>
+            <div className="streak-settings__actions">
+              <button className="icon-button" type="button" onClick={() => setEditing("streak")} aria-label="编辑坚持事件">
+                <Pencil size={17} />
+              </button>
+              <button
+                className="icon-button icon-button--danger"
+                type="button"
+                aria-label="删除坚持事件"
+                onClick={async () => {
+                  if (!window.confirm(`删除坚持事件“${streakEvent.name}”？`)) return;
+                  await repository.removeStreakEvent();
+                  showToast("坚持事件已删除");
+                }}
+              >
+                <Trash2 size={17} />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <>
+            <p className="section-note">设置一个想坚持的事件，今日页会用方形卡片显示已经过去的天数。</p>
+            <button className="secondary-button" type="button" onClick={() => setEditing("streak")}>添加坚持事件</button>
+          </>
+        )}
+      </section>
+
       <section className="section-card data-card">
         <div className="section-heading">
           <div>
@@ -105,7 +155,7 @@ export function ProfilePage() {
           </div>
           <Download size={20} />
         </div>
-        <p className="section-note">导出文件包含档案、目标历史、食物和全部每日记录。导入会覆盖当前数据。</p>
+        <p className="section-note">导出文件包含档案、目标历史、食物、坚持事件和全部每日记录。导入会覆盖当前数据。</p>
         <div className="data-actions">
           <button
             className="secondary-button"
@@ -159,6 +209,20 @@ export function ProfilePage() {
               await repository.saveProfile(input);
               setEditing(null);
               showToast("身体档案已保存");
+            }}
+          />
+        </Modal>
+      ) : null}
+
+      {editing === "streak" ? (
+        <Modal title={streakEvent ? "编辑坚持事件" : "添加坚持事件"} onClose={() => setEditing(null)}>
+          <StreakForm
+            initial={streakEvent}
+            submitLabel="保存事件"
+            onSubmit={async (name, startDate) => {
+              await repository.saveStreakEvent(name, startDate);
+              setEditing(null);
+              showToast("坚持事件已保存");
             }}
           />
         </Modal>

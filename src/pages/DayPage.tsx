@@ -1,23 +1,24 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { Copy, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useApp } from "../app/AppProvider";
 import { DateNavigator } from "../components/DateNavigator";
+import { DayHero } from "../components/DayHero";
 import { FoodPicker } from "../components/FoodPicker";
 import { MealSection } from "../components/MealSection";
 import { NutritionSummaryCard } from "../components/NutritionSummaryCard";
 import { PageHeader } from "../components/PageHeader";
 import { QuantitySheet } from "../components/QuantitySheet";
 import { repository } from "../data/repository";
-import { addDays, formatFullDate, parseDateKey, todayKey } from "../domain/date";
+import { addDays, parseDateKey, todayKey } from "../domain/date";
 import { sumEntries } from "../domain/nutrition";
 import { MEALS, type DailyEntry, type MealType } from "../domain/types";
 
 export function DayPage() {
   const { date: routeDate } = useParams();
   const navigate = useNavigate();
-  const { showToast } = useApp();
+  const { profile, showToast } = useApp();
   const currentDate = todayKey();
   const date = routeDate ?? currentDate;
   const maxDate = addDays(currentDate, 1);
@@ -35,6 +36,7 @@ export function DayPage() {
   const goal = useLiveQuery(() => (validDate ? repository.getGoalForDate(date) : Promise.resolve(null)), [date, validDate]);
   const foods = useLiveQuery(() => repository.getFoods(), []);
   const previousEntries = useLiveQuery(() => (validDate ? repository.getEntriesForDate(addDays(date, -1)) : Promise.resolve([])), [date, validDate]);
+  const streakEvent = useLiveQuery(() => repository.getStreakEvent(), []);
   const totals = useMemo(() => sumEntries(entries ?? []), [entries]);
 
   if (!validDate) {
@@ -65,17 +67,14 @@ export function DayPage() {
 
   return (
     <div className="page day-page">
-      <PageHeader
-        eyebrow={isToday ? "每日记录" : "历史记录"}
-        title={isToday ? "今天" : formatFullDate(date)}
-        description="勾选代表吃了 1 份，点击份数可以继续调整。"
-        action={
-          canCopy ? (
-            <button className="copy-day-button" type="button" onClick={() => void run(copyPrevious)}>
-              <Copy size={16} /> 复制前一天
-            </button>
-          ) : null
-        }
+      <DayHero
+        nickname={profile?.nickname ?? "你"}
+        date={date}
+        isToday={isToday}
+        streakEvent={streakEvent ?? null}
+        canCopy={canCopy}
+        onCopy={() => void run(copyPrevious)}
+        onEditStreak={() => navigate("/profile", { state: { editStreak: true } })}
       />
 
       <DateNavigator date={date} maxDate={maxDate} onChange={(nextDate) => navigate(`/day/${nextDate}`)} />
@@ -107,7 +106,7 @@ export function DayPage() {
           meal={pickerMeal}
           foods={foods ?? []}
           entries={entries ?? []}
-          onAdd={(foodId) => run(() => repository.addFoodToMeal(date, pickerMeal, foodId))}
+          onSetQuantity={(foodId, quantity) => run(() => repository.setMealFoodQuantity(date, pickerMeal, foodId, quantity))}
           onRemove={(entryId) => run(() => repository.removeEntry(entryId))}
           onClose={() => setPickerMeal(null)}
         />
