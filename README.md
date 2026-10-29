@@ -41,3 +41,16 @@ pnpm verify
 ## 数据说明
 
 数据默认只保存在当前浏览器的 IndexedDB 中，不会上传到服务器。清理浏览器数据或更换设备前，请在“我的 → 备份与恢复”中导出 JSON 文件。
+## 在线地址
+
+永久公开网址：
+
+https://shiji-food-log.pages.dev
+
+## 发布更新
+
+```powershell
+pnpm deploy
+```
+
+`pnpm deploy` 会重新构建并发布到 Cloudflare Pages，不依赖本机服务器持续运行。

@@ -12,7 +12,8 @@
     "test:watch": "vitest",
     "test:e2e": "node ./scripts/run-e2e.mjs",
     "typecheck": "tsc -b --pretty false",
-    "verify": "pnpm test && pnpm build && pnpm test:e2e"
+    "verify": "pnpm test && pnpm build && pnpm test:e2e",
+    "deploy": "pnpm run build && wrangler pages deploy dist --project-name shiji-food-log --branch main"
   },
   "dependencies": {
     "dexie": "^4.4.7",
@@ -37,6 +38,7 @@
     "typescript": "^7.0.2",
     "vite": "^8.3.5",
     "vite-plugin-pwa": "^2.0.0",
-    "vitest": "^5.0.5"
+    "vitest": "^5.0.5",
+    "wrangler": "^4.154.0"
   }
 }
