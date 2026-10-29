@@ -17,6 +17,9 @@ export function parseBackupJson(text: string): BackupPayload {
   if (payload.profile !== null && (typeof payload.profile !== "object" || payload.profile?.id !== "me")) {
     throw new Error("备份中的个人档案格式不正确");
   }
+  if (payload.streakEvent && (typeof payload.streakEvent !== "object" || payload.streakEvent.id !== "me")) {
+    throw new Error("备份中的坚持事件格式不正确");
+  }
 
   return payload as BackupPayload;
 }

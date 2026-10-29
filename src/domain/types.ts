@@ -88,6 +88,14 @@ export interface DailyEntry {
   updatedAt: string;
 }
 
+export interface StreakEvent {
+  id: "me";
+  name: string;
+  startDate: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export type TrendMetric = "calories" | "protein" | "carbs" | "fat";
 
 export interface HistoryDaySummary {
@@ -106,4 +114,5 @@ export interface BackupPayload {
   goals: GoalVersion[];
   foods: Food[];
   entries: DailyEntry[];
+  streakEvent?: StreakEvent | null;
 }

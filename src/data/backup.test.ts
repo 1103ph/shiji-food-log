@@ -7,11 +7,12 @@ const validBackup = JSON.stringify({
   goals: [],
   foods: [],
   entries: [],
+  streakEvent: { id: "me", name: "健身", startDate: "2026-10-01", createdAt: "2026-10-01T00:00:00.000Z", updatedAt: "2026-10-01T00:00:00.000Z" },
 });
 
 describe("backup parsing", () => {
   it("accepts a valid version 1 backup", () => {
-    expect(parseBackupJson(validBackup)).toMatchObject({ version: 1, goals: [] });
+    expect(parseBackupJson(validBackup)).toMatchObject({ version: 1, goals: [], streakEvent: { name: "健身" } });
   });
 
   it("rejects malformed or unsupported backups", () => {

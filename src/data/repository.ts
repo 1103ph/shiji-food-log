@@ -10,6 +10,7 @@ import type {
   MacroTargets,
   MealType,
   Profile,
+  StreakEvent,
 } from "../domain/types";
 
 function createId(): string {
@@ -186,6 +187,72 @@ export class FoodLogRepository {
     });
   }
 
+  async getStreakEvent(): Promise<StreakEvent | null> {
+    return (await this.database.streakEvents.get("me")) ?? null;
+  }
+
+  async saveStreakEvent(name: string, startDate: string): Promise<StreakEvent> {
+    const normalizedName = name.trim();
+    if (!normalizedName) throw new Error("请填写事件名称");
+    const existing = await this.getStreakEvent();
+    const timestamp = nowIso();
+    const event: StreakEvent = {
+      id: "me",
+      name: normalizedName.slice(0, 20),
+      startDate,
+      createdAt: existing?.createdAt ?? timestamp,
+      updatedAt: timestamp,
+    };
+    await this.database.streakEvents.put(event);
+    return event;
+  }
+
+  async removeStreakEvent(): Promise<void> {
+    await this.database.streakEvents.delete("me");
+  }
+
+  async setMealFoodQuantity(
+    date: string,
+    meal: MealType,
+    foodId: string,
+    quantity: number,
+  ): Promise<DailyEntry> {
+    if (!Number.isFinite(quantity) || quantity <= 0) throw new Error("份数必须大于 0");
+    return this.database.transaction("rw", this.database.foods, this.database.entries, async () => {
+      const food = await this.database.foods.get(foodId);
+      if (!food || food.archived) throw new Error("该食物不存在或已停用");
+
+      const existing = await this.database.entries
+        .where("[date+meal+foodId]")
+        .equals([date, meal, foodId])
+        .first();
+      const normalizedQuantity = clampQuantity(quantity);
+      const timestamp = nowIso();
+
+      if (existing) {
+        const updated: DailyEntry = {
+          ...existing,
+          quantity: normalizedQuantity,
+          updatedAt: timestamp,
+        };
+        await this.database.entries.put(updated);
+        return updated;
+      }
+
+      const entry: DailyEntry = {
+        id: createId(),
+        date,
+        meal,
+        foodId,
+        quantity: normalizedQuantity,
+        snapshot: createFoodSnapshot(food),
+        createdAt: timestamp,
+        updatedAt: timestamp,
+      };
+      await this.database.entries.add(entry);
+      return entry;
+    });
+  }
   async setEntryQuantity(entryId: string, quantity: number): Promise<DailyEntry> {
     if (!Number.isFinite(quantity) || quantity <= 0) throw new Error("份数必须大于 0");
     const entry = await this.database.entries.get(entryId);
@@ -226,11 +293,12 @@ export class FoodLogRepository {
   }
 
   async exportBackup(): Promise<BackupPayload> {
-    const [profile, goals, foods, entries] = await Promise.all([
+    const [profile, goals, foods, entries, streakEvent] = await Promise.all([
       this.getProfile(),
       this.getGoals(),
       this.database.foods.toArray(),
       this.getAllEntries(),
+      this.getStreakEvent(),
     ]);
     return {
       version: 1,
@@ -239,6 +307,7 @@ export class FoodLogRepository {
       goals,
       foods,
       entries,
+      streakEvent,
     };
   }
 
@@ -254,18 +323,20 @@ export class FoodLogRepository {
 
     await this.database.transaction(
       "rw",
-      [this.database.profile, this.database.goals, this.database.foods, this.database.entries],
+      [this.database.profile, this.database.goals, this.database.foods, this.database.entries, this.database.streakEvents],
       async () => {
         await Promise.all([
           this.database.profile.clear(),
           this.database.goals.clear(),
           this.database.foods.clear(),
           this.database.entries.clear(),
+          this.database.streakEvents.clear(),
         ]);
         if (payload.profile) await this.database.profile.put(payload.profile);
         if (payload.goals.length) await this.database.goals.bulkAdd(payload.goals);
         if (payload.foods.length) await this.database.foods.bulkAdd(payload.foods);
         if (payload.entries.length) await this.database.entries.bulkAdd(payload.entries);
+        if (payload.streakEvent) await this.database.streakEvents.put(payload.streakEvent);
       },
     );
   }
@@ -273,13 +344,14 @@ export class FoodLogRepository {
   async clearAllData(): Promise<void> {
     await this.database.transaction(
       "rw",
-      [this.database.profile, this.database.goals, this.database.foods, this.database.entries],
+      [this.database.profile, this.database.goals, this.database.foods, this.database.entries, this.database.streakEvents],
       async () => {
         await Promise.all([
           this.database.profile.clear(),
           this.database.goals.clear(),
           this.database.foods.clear(),
           this.database.entries.clear(),
+          this.database.streakEvents.clear(),
         ]);
       },
     );
@@ -290,12 +362,14 @@ export class FoodLogRepository {
     goals: Table<GoalVersion, number>;
     foods: Table<Food, string>;
     entries: Table<DailyEntry, string>;
+    streakEvents: Table<StreakEvent, string>;
   } {
     return {
       profile: this.database.profile,
       goals: this.database.goals,
       foods: this.database.foods,
       entries: this.database.entries,
+      streakEvents: this.database.streakEvents,
     };
   }
 }

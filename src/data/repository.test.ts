@@ -101,6 +101,30 @@ describe("FoodLogRepository", () => {
     );
   });
 
+  it("persists a custom streak event and includes it in backups", async () => {
+    const repository = createRepository();
+    await repository.saveStreakEvent("健身", "2026-09-30");
+    expect((await repository.getStreakEvent())?.name).toBe("健身");
+
+    const backup = await repository.exportBackup();
+    expect(backup.streakEvent?.startDate).toBe("2026-09-30");
+
+    await repository.clearAllData();
+    await repository.importBackup(backup);
+    expect((await repository.getStreakEvent())?.name).toBe("健身");
+  });
+
+  it("creates a meal entry with a chosen quantity and updates it in place", async () => {
+    const repository = createRepository();
+    const food = await repository.saveFood(foodInput);
+
+    const created = await repository.setMealFoodQuantity("2026-10-29", "breakfast", food.id, 0.5);
+    const updated = await repository.setMealFoodQuantity("2026-10-29", "breakfast", food.id, 1.5);
+
+    expect(created.quantity).toBe(0.5);
+    expect(updated.quantity).toBe(1.5);
+    expect(await repository.getEntriesForDate("2026-10-29")).toHaveLength(1);
+  });
   it("exports and restores all data", async () => {
     const repository = createRepository();
     await repository.saveProfile({

@@ -72,3 +72,7 @@ export function listDateKeys(start: string, end: string): string[] {
   if (length < 0) return [];
   return Array.from({ length: length + 1 }, (_, index) => addDays(start, index));
 }
+export function inclusiveDaysSince(startDate: string, endDate: string): number {
+  const difference = daysBetween(startDate, endDate);
+  return difference < 0 ? 0 : difference + 1;
+}
