@@ -1,0 +1,21 @@
+import Dexie, { type Table } from "dexie";
+import type { DailyEntry, Food, GoalVersion, Profile } from "../domain/types";
+
+export class FoodLogDatabase extends Dexie {
+  profile!: Table<Profile, string>;
+  goals!: Table<GoalVersion, number>;
+  foods!: Table<Food, string>;
+  entries!: Table<DailyEntry, string>;
+
+  constructor(name = "food-log") {
+    super(name);
+    this.version(1).stores({
+      profile: "id",
+      goals: "++id, effectiveDate",
+      foods: "id, name, favorite, archived",
+      entries: "id, date, meal, [date+meal], &[date+meal+foodId], foodId",
+    });
+  }
+}
+
+export const db = new FoodLogDatabase();
