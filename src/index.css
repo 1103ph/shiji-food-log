@@ -92,7 +92,8 @@ h2 {
 }
 
 .page {
-  animation: page-in 360ms ease both;
+  transform: none;
+  animation: page-in 360ms ease;
 }
 
 @keyframes page-in {
@@ -2221,4 +2222,31 @@ h2 {
   .day-hero__copy h1 {
     font-size: 38px;
   }
+}
+
+.picker-section-label {
+  margin: 2px 2px 8px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: 0.04em;
+}
+
+.picker-add-food {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: center;
+  margin-top: 10px;
+  padding: 11px;
+  border: 1px dashed rgba(55, 83, 66, 0.2);
+  border-radius: 13px;
+  color: var(--green);
+  font-size: 11px;
+  font-weight: 750;
+  text-decoration: none;
+}
+
+.modal-card {
+  scroll-padding-top: 76px;
 }

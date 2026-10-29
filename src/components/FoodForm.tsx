@@ -100,7 +100,6 @@ export function FoodForm({ initial, submitLabel, onSubmit }: FoodFormProps) {
       <label className="field">
         <span>食物名称</span>
         <input
-          autoFocus
           maxLength={40}
           placeholder="例如：鸡胸肉、米饭、全脂牛奶"
           value={draft.name}

@@ -66,7 +66,7 @@ export function FoodPicker({ meal, foods, entries, onSetQuantity, onRemove, onCl
     <Modal title={`添加到${MEAL_LABELS[meal]}`} onClose={onClose}>
       <div className="food-search food-search--picker">
         <Search size={18} aria-hidden="true" />
-        <input aria-label="搜索要添加的食物" placeholder="搜索我的食物" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <input aria-label="食物名称" placeholder="输入食物名称筛选" value={query} onChange={(event) => setQuery(event.target.value)} />
       </div>
 
       {foods.length === 0 ? (
@@ -79,6 +79,7 @@ export function FoodPicker({ meal, foods, entries, onSetQuantity, onRemove, onCl
         <div className="empty-card empty-card--compact"><p>没有找到匹配食物。</p></div>
       ) : (
         <div className="picker-list">
+          <p className="picker-section-label">选择食物</p>
           {visibleFoods.map((food) => {
             const entry = selected.get(food.id);
             const isSelected = Boolean(entry);
@@ -130,6 +131,7 @@ export function FoodPicker({ meal, foods, entries, onSetQuantity, onRemove, onCl
         </div>
       )}
       <p className="picker-hint">份数支持直接输入任意数值，使用加减按钮时每次调整 0.25 份。</p>
+      <Link className="picker-add-food" to="/foods" onClick={onClose}>＋ 新建食物</Link>
     </Modal>
   );
 }
