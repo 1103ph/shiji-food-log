@@ -12,15 +12,14 @@ const record: WeightRecord = {
 };
 
 describe("WeightForm", () => {
-  it("prefills the previous weight and validates the range", async () => {
+  it("leaves a new day's weight blank and validates the range", async () => {
     const user = userEvent.setup();
     const onSubmit = vi.fn();
-    render(<WeightForm date="2026-12-24" suggestedWeightKg={72.5} submitLabel="保存体重" onSubmit={onSubmit} />);
+    render(<WeightForm date="2026-12-24" submitLabel="保存体重" onSubmit={onSubmit} />);
 
     const input = screen.getByLabelText("体重 kg");
-    expect(input).toHaveValue(72.5);
+    expect(input).toHaveValue(null);
 
-    await user.clear(input);
     await user.type(input, "10");
     await user.click(screen.getByRole("button", { name: "保存体重" }));
     expect(screen.getByText("请输入 20 到 400 kg 之间的体重")).toBeInTheDocument();

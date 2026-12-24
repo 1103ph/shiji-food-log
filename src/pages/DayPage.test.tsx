@@ -16,9 +16,9 @@ afterEach(async () => {
   await repository.clearAllData();
 });
 
-function renderDayPage() {
+function renderDayPage(dateKey = date) {
   return render(
-    <MemoryRouter initialEntries={[`/day/${date}`]}>
+    <MemoryRouter initialEntries={[`/day/${dateKey}`]}>
       <AppProvider>
         <Routes>
           <Route path="/day/:date" element={<DayPage />} />
@@ -106,5 +106,22 @@ describe("DayPage", () => {
       expect((await repository.getWeightRecord(date))?.weightKg).toBe(71.8);
     });
     expect(await screen.findByText("71.8")).toBeInTheDocument();
+  });
+
+  it("leaves another day's weight input blank when a previous weight exists", async () => {
+    const user = userEvent.setup();
+    await repository.saveWeightRecord(addDays(date, -1), 65);
+    renderDayPage();
+
+    await user.click(await screen.findByRole("button", { name: "记录体重" }));
+    expect(screen.getByLabelText("体重 kg")).toHaveValue(null);
+  });
+
+  it("does not offer weight entry for future dates", async () => {
+    renderDayPage(addDays(date, 1));
+
+    expect(await screen.findByRole("heading", { name: "明天" })).toBeInTheDocument();
+    expect(await screen.findByText("先建立你的食物")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "记录体重" })).not.toBeInTheDocument();
   });
 });

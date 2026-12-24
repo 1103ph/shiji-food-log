@@ -7,27 +7,13 @@ import type { WeightRecord } from "../domain/types";
 interface WeightFormProps {
   date: string;
   initial?: WeightRecord | null;
-  suggestedWeightKg?: number | null;
   submitLabel: string;
   onSubmit: (weightKg: number) => void | Promise<void>;
   onDelete?: () => void | Promise<void>;
 }
 
-export function WeightForm({
-  date,
-  initial,
-  suggestedWeightKg,
-  submitLabel,
-  onSubmit,
-  onDelete,
-}: WeightFormProps) {
-  const [weight, setWeight] = useState(
-    initial
-      ? formatWeightKg(initial.weightKg)
-      : suggestedWeightKg !== null && suggestedWeightKg !== undefined
-        ? formatWeightKg(suggestedWeightKg)
-        : "",
-  );
+export function WeightForm({ date, initial, submitLabel, onSubmit, onDelete }: WeightFormProps) {
+  const [weight, setWeight] = useState(initial ? formatWeightKg(initial.weightKg) : "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
 

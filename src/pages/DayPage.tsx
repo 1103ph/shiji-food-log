@@ -80,6 +80,7 @@ export function DayPage() {
 
   const canCopy = entries?.length === 0 && (previousEntries?.length ?? 0) > 0;
   const isToday = date === currentDate;
+  const canRecordWeight = date <= currentDate;
 
   return (
     <div className="page day-page">
@@ -95,13 +96,15 @@ export function DayPage() {
 
       <DateNavigator date={date} maxDate={maxDate} onChange={(nextDate) => navigate(`/day/${nextDate}`)} />
 
-      <WeightCard
-        isToday={isToday}
-        record={weightRecord ?? null}
-        latestRecord={latestWeight}
-        previousRecord={previousWeight}
-        onEdit={() => setWeightEditing(true)}
-      />
+      {canRecordWeight || weightRecord ? (
+        <WeightCard
+          isToday={isToday}
+          record={weightRecord ?? null}
+          latestRecord={latestWeight}
+          previousRecord={previousWeight}
+          onEdit={() => setWeightEditing(true)}
+        />
+      ) : null}
 
       <NutritionSummaryCard totals={totals} goal={goal ?? null} />
 
@@ -147,12 +150,11 @@ export function DayPage() {
         />
       ) : null}
 
-      {weightEditing ? (
+      {weightEditing && (canRecordWeight || weightRecord) ? (
         <Modal title={weightRecord ? "修改体重" : "记录体重"} onClose={() => setWeightEditing(false)}>
           <WeightForm
             date={date}
             initial={weightRecord ?? null}
-            suggestedWeightKg={latestWeight?.weightKg ?? null}
             submitLabel="保存体重"
             onSubmit={async (weightKg) => {
               try {
