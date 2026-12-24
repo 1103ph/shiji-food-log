@@ -7,12 +7,16 @@ import { DateNavigator } from "../components/DateNavigator";
 import { DayHero } from "../components/DayHero";
 import { FoodPicker } from "../components/FoodPicker";
 import { MealSection } from "../components/MealSection";
+import { Modal } from "../components/Modal";
 import { NutritionSummaryCard } from "../components/NutritionSummaryCard";
 import { PageHeader } from "../components/PageHeader";
 import { QuantitySheet } from "../components/QuantitySheet";
+import { WeightCard } from "../components/WeightCard";
+import { WeightForm } from "../components/WeightForm";
 import { repository } from "../data/repository";
 import { addDays, parseDateKey, todayKey } from "../domain/date";
 import { sumEntries } from "../domain/nutrition";
+import { latestWeightRecord, previousWeightRecord } from "../domain/weight";
 import { MEALS, type DailyEntry, type MealType } from "../domain/types";
 
 export function DayPage() {
@@ -24,6 +28,7 @@ export function DayPage() {
   const maxDate = addDays(currentDate, 1);
   const [pickerMeal, setPickerMeal] = useState<MealType | null>(null);
   const [quantityEntry, setQuantityEntry] = useState<DailyEntry | null>(null);
+  const [weightEditing, setWeightEditing] = useState(false);
 
   let validDate = true;
   try {
@@ -37,7 +42,18 @@ export function DayPage() {
   const foods = useLiveQuery(() => repository.getFoods(), []);
   const previousEntries = useLiveQuery(() => (validDate ? repository.getEntriesForDate(addDays(date, -1)) : Promise.resolve([])), [date, validDate]);
   const streakEvent = useLiveQuery(() => repository.getStreakEvent(), []);
+  const weightRecords = useLiveQuery(() => repository.getWeightRecords(), []);
+  const weightRecord = useLiveQuery(
+    () => (validDate ? repository.getWeightRecord(date) : Promise.resolve(null)),
+    [date, validDate],
+  );
   const totals = useMemo(() => sumEntries(entries ?? []), [entries]);
+  const weightList = useMemo(() => weightRecords ?? [], [weightRecords]);
+  const latestWeight = useMemo(() => latestWeightRecord(weightList), [weightList]);
+  const previousWeight = useMemo(
+    () => (weightRecord ? previousWeightRecord(weightList, weightRecord.date) : null),
+    [weightList, weightRecord],
+  );
 
   if (!validDate) {
     return (
@@ -78,6 +94,14 @@ export function DayPage() {
       />
 
       <DateNavigator date={date} maxDate={maxDate} onChange={(nextDate) => navigate(`/day/${nextDate}`)} />
+
+      <WeightCard
+        isToday={isToday}
+        record={weightRecord ?? null}
+        latestRecord={latestWeight}
+        previousRecord={previousWeight}
+        onEdit={() => setWeightEditing(true)}
+      />
 
       <NutritionSummaryCard totals={totals} goal={goal ?? null} />
 
@@ -121,6 +145,40 @@ export function DayPage() {
             setQuantityEntry(null);
           }}
         />
+      ) : null}
+
+      {weightEditing ? (
+        <Modal title={weightRecord ? "修改体重" : "记录体重"} onClose={() => setWeightEditing(false)}>
+          <WeightForm
+            date={date}
+            initial={weightRecord ?? null}
+            suggestedWeightKg={latestWeight?.weightKg ?? null}
+            submitLabel="保存体重"
+            onSubmit={async (weightKg) => {
+              try {
+                await repository.saveWeightRecord(date, weightKg);
+                setWeightEditing(false);
+                showToast("体重已记录");
+              } catch (error) {
+                showToast(error instanceof Error ? error.message : "保存失败，请重试", "error");
+              }
+            }}
+            onDelete={
+              weightRecord
+                ? async () => {
+                    if (!window.confirm("删除这天的体重记录？")) return;
+                    try {
+                      await repository.removeWeightRecord(date);
+                      setWeightEditing(false);
+                      showToast("体重记录已删除");
+                    } catch (error) {
+                      showToast(error instanceof Error ? error.message : "删除失败，请重试", "error");
+                    }
+                  }
+                : undefined
+            }
+          />
+        </Modal>
       ) : null}
     </div>
   );

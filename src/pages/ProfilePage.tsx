@@ -10,8 +10,9 @@ import { PageHeader } from "../components/PageHeader";
 import { ProfileForm } from "../components/ProfileForm";
 import { StreakForm } from "../components/StreakForm";
 import { repository } from "../data/repository";
-import { formatFullDate, inclusiveDaysSince, todayKey } from "../domain/date";
+import { formatFullDate, formatShortDate, inclusiveDaysSince, todayKey } from "../domain/date";
 import { goalCalories } from "../domain/nutrition";
+import { formatWeightKg } from "../domain/weight";
 import type { MacroTargets } from "../domain/types";
 
 function sexLabel(sex: string): string {
@@ -26,15 +27,25 @@ export function ProfilePage() {
     (location.state as { editStreak?: boolean } | null)?.editStreak ? "streak" : null,
   );
   const streakEvent = useLiveQuery(() => repository.getStreakEvent(), []);
+  const latestWeight = useLiveQuery(() => repository.getLatestWeightRecord(), []);
   const importInput = useRef<HTMLInputElement>(null);
 
   if (!profile) return null;
 
+  const latestWeightMatchesProfile =
+    latestWeight && profile.weightKg !== null && formatWeightKg(profile.weightKg) === formatWeightKg(latestWeight.weightKg)
+      ? latestWeight
+      : null;
   const details = [
     { label: "性别", value: sexLabel(profile.sex) },
     { label: "年龄", value: profile.age ? `${profile.age} 岁` : "未填写" },
     { label: "身高", value: profile.heightCm ? `${profile.heightCm} cm` : "未填写" },
-    { label: "体重", value: profile.weightKg ? `${profile.weightKg} kg` : "未填写" },
+    {
+      label: "体重",
+      value: profile.weightKg
+        ? `${formatWeightKg(profile.weightKg)} kg${latestWeightMatchesProfile ? `（${formatShortDate(latestWeightMatchesProfile.date)}）` : ""}`
+        : "未填写",
+    },
   ];
 
   const saveGoals = async (targets: MacroTargets) => {
@@ -155,7 +166,7 @@ export function ProfilePage() {
           </div>
           <Download size={20} />
         </div>
-        <p className="section-note">导出文件包含档案、目标历史、食物、坚持事件和全部每日记录。导入会覆盖当前数据。</p>
+        <p className="section-note">导出文件包含档案、目标历史、食物、坚持事件、体重记录和全部每日记录。导入会覆盖当前数据。</p>
         <div className="data-actions">
           <button
             className="secondary-button"

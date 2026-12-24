@@ -2,6 +2,7 @@ import type { Table } from "dexie";
 import { db, FoodLogDatabase } from "./db";
 import { findGoalForDate } from "../domain/goals";
 import { clampQuantity, createFoodSnapshot, roundTo } from "../domain/nutrition";
+import { isValidWeightKg, normalizeWeightKg } from "../domain/weight";
 import type {
   BackupPayload,
   DailyEntry,
@@ -11,6 +12,7 @@ import type {
   MealType,
   Profile,
   StreakEvent,
+  WeightRecord,
 } from "../domain/types";
 
 function createId(): string {
@@ -211,6 +213,57 @@ export class FoodLogRepository {
     await this.database.streakEvents.delete("me");
   }
 
+  async getWeightRecords(): Promise<WeightRecord[]> {
+    return this.database.weights.orderBy("date").toArray();
+  }
+
+  async getWeightRecord(date: string): Promise<WeightRecord | null> {
+    return (await this.database.weights.get(date)) ?? null;
+  }
+
+  async getLatestWeightRecord(): Promise<WeightRecord | null> {
+    return (await this.database.weights.orderBy("date").last()) ?? null;
+  }
+
+  async saveWeightRecord(date: string, weightKg: number): Promise<WeightRecord> {
+    if (!isValidWeightKg(weightKg)) throw new Error("体重需在 20 到 400 kg 之间");
+    return this.database.transaction("rw", this.database.weights, this.database.profile, async () => {
+      const existing = await this.database.weights.get(date);
+      const timestamp = nowIso();
+      const record: WeightRecord = {
+        date,
+        weightKg: normalizeWeightKg(weightKg),
+        createdAt: existing?.createdAt ?? timestamp,
+        updatedAt: timestamp,
+      };
+      await this.database.weights.put(record);
+
+      const latest = await this.database.weights.orderBy("date").last();
+      if (latest?.date === date) {
+        const profile = await this.database.profile.get("me");
+        if (profile) {
+          await this.database.profile.put({ ...profile, weightKg: record.weightKg, updatedAt: timestamp });
+        }
+      }
+      return record;
+    });
+  }
+
+  async removeWeightRecord(date: string): Promise<void> {
+    return this.database.transaction("rw", this.database.weights, this.database.profile, async () => {
+      const existing = await this.database.weights.get(date);
+      if (!existing) return;
+      await this.database.weights.delete(date);
+
+      const latest = await this.database.weights.orderBy("date").last();
+      if (!latest) return;
+      const profile = await this.database.profile.get("me");
+      if (profile) {
+        await this.database.profile.put({ ...profile, weightKg: latest.weightKg, updatedAt: nowIso() });
+      }
+    });
+  }
+
   async setMealFoodQuantity(
     date: string,
     meal: MealType,
@@ -293,26 +346,28 @@ export class FoodLogRepository {
   }
 
   async exportBackup(): Promise<BackupPayload> {
-    const [profile, goals, foods, entries, streakEvent] = await Promise.all([
+    const [profile, goals, foods, entries, streakEvent, weights] = await Promise.all([
       this.getProfile(),
       this.getGoals(),
       this.database.foods.toArray(),
       this.getAllEntries(),
       this.getStreakEvent(),
+      this.getWeightRecords(),
     ]);
     return {
-      version: 1,
+      version: 2,
       exportedAt: nowIso(),
       profile,
       goals,
       foods,
       entries,
       streakEvent,
+      weights,
     };
   }
 
   async importBackup(payload: BackupPayload): Promise<void> {
-    if (payload.version !== 1) throw new Error("不支持的数据版本");
+    if (payload.version !== 1 && payload.version !== 2) throw new Error("不支持的数据版本");
     if (
       !Array.isArray(payload.goals) ||
       !Array.isArray(payload.foods) ||
@@ -320,10 +375,21 @@ export class FoodLogRepository {
     ) {
       throw new Error("备份文件格式不完整");
     }
+    if (payload.weights !== undefined && !Array.isArray(payload.weights)) {
+      throw new Error("备份中的体重记录格式不正确");
+    }
+    const weights = payload.weights ?? [];
 
     await this.database.transaction(
       "rw",
-      [this.database.profile, this.database.goals, this.database.foods, this.database.entries, this.database.streakEvents],
+      [
+        this.database.profile,
+        this.database.goals,
+        this.database.foods,
+        this.database.entries,
+        this.database.streakEvents,
+        this.database.weights,
+      ],
       async () => {
         await Promise.all([
           this.database.profile.clear(),
@@ -331,12 +397,14 @@ export class FoodLogRepository {
           this.database.foods.clear(),
           this.database.entries.clear(),
           this.database.streakEvents.clear(),
+          this.database.weights.clear(),
         ]);
         if (payload.profile) await this.database.profile.put(payload.profile);
         if (payload.goals.length) await this.database.goals.bulkAdd(payload.goals);
         if (payload.foods.length) await this.database.foods.bulkAdd(payload.foods);
         if (payload.entries.length) await this.database.entries.bulkAdd(payload.entries);
         if (payload.streakEvent) await this.database.streakEvents.put(payload.streakEvent);
+        if (weights.length) await this.database.weights.bulkAdd(weights);
       },
     );
   }
@@ -344,7 +412,14 @@ export class FoodLogRepository {
   async clearAllData(): Promise<void> {
     await this.database.transaction(
       "rw",
-      [this.database.profile, this.database.goals, this.database.foods, this.database.entries, this.database.streakEvents],
+      [
+        this.database.profile,
+        this.database.goals,
+        this.database.foods,
+        this.database.entries,
+        this.database.streakEvents,
+        this.database.weights,
+      ],
       async () => {
         await Promise.all([
           this.database.profile.clear(),
@@ -352,6 +427,7 @@ export class FoodLogRepository {
           this.database.foods.clear(),
           this.database.entries.clear(),
           this.database.streakEvents.clear(),
+          this.database.weights.clear(),
         ]);
       },
     );
@@ -363,6 +439,7 @@ export class FoodLogRepository {
     foods: Table<Food, string>;
     entries: Table<DailyEntry, string>;
     streakEvents: Table<StreakEvent, string>;
+    weights: Table<WeightRecord, string>;
   } {
     return {
       profile: this.database.profile,
@@ -370,6 +447,7 @@ export class FoodLogRepository {
       foods: this.database.foods,
       entries: this.database.entries,
       streakEvents: this.database.streakEvents,
+      weights: this.database.weights,
     };
   }
 }

@@ -24,6 +24,11 @@ test("records a meal with a chosen quantity, persists it and shows history", asy
   await page.getByRole("button", { name: "开始记录" }).click();
 
   await expect(page.getByRole("heading", { name: "今天", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "记录体重" }).click();
+  await expect(page.getByRole("dialog", { name: "记录体重" })).toBeVisible();
+  await page.getByLabel("体重 kg").fill("72.5");
+  await page.getByRole("button", { name: "保存体重" }).click();
+  await expect(page.getByRole("region", { name: "体重记录" })).toContainText("72.5");
   await page.getByRole("link", { name: "食物" }).click();
   await expect(page.getByRole("heading", { name: "食物", exact: true })).toBeVisible();
 
@@ -60,6 +65,7 @@ test("records a meal with a chosen quantity, persists it and shows history", asy
   await expect(page.getByRole("heading", { name: "今天", exact: true })).toBeVisible();
   await expect(page.getByText("鸡胸肉")).toBeVisible();
   await expect(page.getByRole("button", { name: "修改鸡胸肉份数" })).toHaveText(/1\.5/);
+  await expect(page.getByRole("region", { name: "体重记录" })).toContainText("72.5");
 
   await page.screenshot({ path: "test-results/today-page.png", fullPage: true });
 
@@ -67,5 +73,7 @@ test("records a meal with a chosen quantity, persists it and shows history", asy
   await expect(page.getByRole("heading", { name: "历史", exact: true })).toBeVisible();
   await expect(page.getByText("营养趋势")).toBeVisible();
   await expect(page.getByText("1 天")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "体重变化" })).toBeVisible();
+  await expect(page.getByText("体重趋势 · 近 7 天")).toBeVisible();
   await page.screenshot({ path: "test-results/history-page.png", fullPage: true });
 });

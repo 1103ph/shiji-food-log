@@ -138,7 +138,10 @@ describe("FoodLogRepository", () => {
     });
     const food = await repository.saveFood(foodInput);
     await repository.addFoodToMeal("2026-10-29", "dinner", food.id);
+    await repository.saveWeightRecord("2026-10-29", 72.5);
     const backup = await repository.exportBackup();
+    expect(backup.version).toBe(2);
+    expect(backup.weights).toHaveLength(1);
 
     await repository.clearAllData();
     expect(await repository.getProfile()).toBeNull();
@@ -147,5 +150,52 @@ describe("FoodLogRepository", () => {
     expect((await repository.getProfile())?.nickname).toBe("导出的用户");
     expect(await repository.getFoods()).toHaveLength(1);
     expect(await repository.getEntriesForDate("2026-10-29")).toHaveLength(1);
+    expect((await repository.getWeightRecord("2026-10-29"))?.weightKg).toBe(72.5);
+  });
+
+  it("keeps one weight record per day and syncs the profile with the latest weight", async () => {
+    const repository = createRepository();
+    await repository.saveProfile({
+      nickname: "称重用户",
+      sex: "",
+      age: null,
+      heightCm: null,
+      weightKg: 75,
+      trainingFrequency: "",
+      goalNote: "",
+    });
+
+    await repository.saveWeightRecord("2026-12-01", 75.4);
+    await repository.saveWeightRecord("2026-12-01", 75.6);
+    expect(await repository.getWeightRecords()).toHaveLength(1);
+    expect((await repository.getWeightRecord("2026-12-01"))?.weightKg).toBe(75.6);
+    expect((await repository.getProfile())?.weightKg).toBe(75.6);
+
+    await repository.saveWeightRecord("2026-11-30", 76);
+    expect((await repository.getProfile())?.weightKg).toBe(75.6);
+
+    await repository.saveWeightRecord("2026-12-02", 75.1);
+    expect((await repository.getProfile())?.weightKg).toBe(75.1);
+    expect((await repository.getLatestWeightRecord())?.date).toBe("2026-12-02");
+
+    await repository.removeWeightRecord("2026-12-02");
+    expect((await repository.getProfile())?.weightKg).toBe(75.6);
+  });
+
+  it("rejects out-of-range weight and imports version 1 backups without weight history", async () => {
+    const repository = createRepository();
+    await expect(repository.saveWeightRecord("2026-12-01", 10)).rejects.toThrow("20 到 400");
+    await repository.saveWeightRecord("2026-12-01", 72);
+
+    await repository.importBackup({
+      version: 1,
+      exportedAt: "2026-10-29T00:00:00.000Z",
+      profile: null,
+      goals: [],
+      foods: [],
+      entries: [],
+    });
+
+    expect(await repository.getWeightRecords()).toEqual([]);
   });
 });

@@ -80,4 +80,31 @@ describe("DayPage", () => {
     });
     expect(await screen.findByText("剩余 1705 kcal")).toBeInTheDocument();
   });
+
+  it("records and edits weight from the main page", async () => {
+    const user = userEvent.setup();
+    renderDayPage();
+
+    await user.click(await screen.findByRole("button", { name: "记录体重" }));
+    expect(screen.getByRole("dialog", { name: "记录体重" })).toBeInTheDocument();
+    await user.type(screen.getByLabelText("体重 kg"), "72.5");
+    await user.click(screen.getByRole("button", { name: "保存体重" }));
+
+    await waitFor(async () => {
+      expect((await repository.getWeightRecord(date))?.weightKg).toBe(72.5);
+    });
+    expect(await screen.findByText("72.5")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "修改体重" })).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "修改体重" }));
+    expect(screen.getByLabelText("体重 kg")).toHaveValue(72.5);
+    await user.clear(screen.getByLabelText("体重 kg"));
+    await user.type(screen.getByLabelText("体重 kg"), "71.8");
+    await user.click(screen.getByRole("button", { name: "保存体重" }));
+
+    await waitFor(async () => {
+      expect((await repository.getWeightRecord(date))?.weightKg).toBe(71.8);
+    });
+    expect(await screen.findByText("71.8")).toBeInTheDocument();
+  });
 });

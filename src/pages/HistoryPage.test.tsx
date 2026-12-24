@@ -52,4 +52,31 @@ describe("HistoryPage", () => {
     await user.click(link);
     expect(screen.getByText("日期详情")).toBeInTheDocument();
   });
+
+  it("shows the weight trend chart and links to weight dates", async () => {
+    const user = userEvent.setup();
+    const date = todayKey();
+    await repository.saveWeightRecord(date, 72.5);
+
+    render(
+      <MemoryRouter initialEntries={["/history"]}>
+        <AppProvider>
+          <Routes>
+            <Route path="/history" element={<HistoryPage />} />
+            <Route path="/day/:date" element={<div>日期详情</div>} />
+          </Routes>
+        </AppProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "体重变化" })).toBeInTheDocument();
+    expect(screen.getByText("体重趋势 · 近 7 天")).toBeInTheDocument();
+    expect(screen.getByLabelText("体重趋势图")).toBeInTheDocument();
+    const weightLink = await screen.findByRole("link", { name: /查看.*体重记录/ });
+    expect(weightLink).toHaveTextContent("72.5 kg");
+    expect(screen.getByText("仅 1 次记录")).toBeInTheDocument();
+
+    await user.click(weightLink);
+    expect(screen.getByText("日期详情")).toBeInTheDocument();
+  });
 });
