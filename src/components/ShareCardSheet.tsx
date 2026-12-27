@@ -1,12 +1,19 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { Download, Share2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { Download, MessageCircle, Share2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
 import { repository } from "../data/repository";
 import { addDays, todayKey } from "../domain/date";
 import { summarizeEntriesByDate } from "../domain/history";
 import { buildShareCardModel, buildShareCardSvg, type ShareRangeDays } from "../domain/shareCard";
 import { Modal } from "./Modal";
-import { downloadShareCardPng, shareShareCardPng, type ShareOutcome } from "./exportShareCard";
+import {
+  blobToDataUrl,
+  buildShareCardFilename,
+  downloadShareCardPng,
+  sharePngBlob,
+  svgToPngBlob,
+  type ShareOutcome,
+} from "./exportShareCard";
 
 interface ShareCardSheetProps {
   onClose: () => void;
@@ -24,8 +31,8 @@ function outcomeMessage(outcome: ShareOutcome): string {
       return "已唤起系统分享，可直接选择微信等应用发送";
     case "copied":
       return "图片已复制，去微信聊天框按 Ctrl+V 粘贴即可发送";
-    case "downloaded":
-      return "当前环境不支持直接分享，已为你保存图片";
+    case "manual":
+      return "自动复制未成功：请在下方图片上右键选择「复制图片」，再到微信按 Ctrl+V 发送";
     case "cancelled":
       return "";
   }
@@ -39,6 +46,8 @@ export function ShareCardSheet({ onClose }: ShareCardSheetProps) {
   const [weight, setWeight] = useState(true);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
+  const [outcome, setOutcome] = useState<ShareOutcome | null>(null);
+  const [manualImageUrl, setManualImageUrl] = useState("");
 
   const summaries = useMemo(() => summarizeEntriesByDate(entries ?? []), [entries]);
   const startDate = useMemo(() => addDays(todayKey(), -(range - 1)), [range]);
@@ -54,15 +63,29 @@ export function ShareCardSheet({ onClose }: ShareCardSheetProps) {
     return buildShareCardSvg(model);
   }, [summaries, weightRecords, startDate, diet, weight]);
 
+  // 改了范围或勾选内容后，上一次的分享结果（例如「已复制」）就不再对应当前卡片
+  useEffect(() => {
+    setStatus("");
+    setOutcome(null);
+    setManualImageUrl("");
+  }, [range, diet, weight]);
+
   const canUse = (diet || weight) && !busy;
 
   const handleShare = async () => {
     if (!canUse) return;
     setBusy(true);
     setStatus("");
+    setOutcome(null);
+    setManualImageUrl("");
     try {
-      const outcome = await shareShareCardPng(svgMarkup, startDate, todayKey());
-      setStatus(outcomeMessage(outcome));
+      const blob = await svgToPngBlob(svgMarkup);
+      const result = await sharePngBlob(blob, buildShareCardFilename(startDate, todayKey()));
+      if (result === "manual") {
+        setManualImageUrl(await blobToDataUrl(blob));
+      }
+      setOutcome(result);
+      setStatus(outcomeMessage(result));
     } catch {
       setStatus("图片生成失败，请重试");
     } finally {
@@ -74,6 +97,8 @@ export function ShareCardSheet({ onClose }: ShareCardSheetProps) {
     if (!canUse) return;
     setBusy(true);
     setStatus("");
+    setOutcome(null);
+    setManualImageUrl("");
     try {
       await downloadShareCardPng(svgMarkup, startDate, todayKey());
       setStatus("已保存 1080 × 1350 PNG 图片");
@@ -134,6 +159,18 @@ export function ShareCardSheet({ onClose }: ShareCardSheetProps) {
               {status}
             </p>
           ) : null}
+          {outcome === "copied" ? (
+            <a className="share-open-wechat" href="weixin://">
+              <MessageCircle size={16} />
+              打开微信，按 Ctrl+V 粘贴发送
+            </a>
+          ) : null}
+          {outcome === "manual" && manualImageUrl ? (
+            <div className="share-manual-copy">
+              <img src={manualImageUrl} alt="分享卡片图片，可右键复制" />
+              <span>在图片上右键 → 复制图片</span>
+            </div>
+          ) : null}
           <button
             className="primary-button share-save-button"
             type="button"
@@ -141,7 +178,7 @@ export function ShareCardSheet({ onClose }: ShareCardSheetProps) {
             onClick={handleShare}
           >
             <Share2 size={18} />
-            {busy ? "正在生成…" : "分享图片"}
+            {busy ? "正在生成…" : outcome === "copied" ? "重新复制图片" : "分享图片"}
           </button>
           <button
             className="share-download-link"

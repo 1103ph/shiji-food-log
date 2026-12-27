@@ -1,36 +1,52 @@
-import { sharePngBlob } from "./exportShareCard";
+import { prefersNativeShare, sharePngBlob } from "./exportShareCard";
 
 const originalClipboardDescriptor = Object.getOwnPropertyDescriptor(navigator, "clipboard");
 const originalShareDescriptor = Object.getOwnPropertyDescriptor(navigator, "share");
 const originalCanShareDescriptor = Object.getOwnPropertyDescriptor(navigator, "canShare");
+const originalUaDataDescriptor = Object.getOwnPropertyDescriptor(navigator, "userAgentData");
 
-function setNavigatorProp(key: "share" | "canShare" | "clipboard", value: unknown) {
+function setNavigatorProp(key: string, value: unknown) {
   Object.defineProperty(navigator, key, { value, configurable: true, writable: true });
+}
+
+function restoreProp(key: string, descriptor: PropertyDescriptor | undefined) {
+  if (descriptor) Object.defineProperty(navigator, key, descriptor);
+  else Reflect.deleteProperty(navigator, key);
+}
+
+class ClipboardItemMock {
+  constructor(public data: Record<string, Blob | Promise<Blob>>) {}
 }
 
 afterEach(() => {
   vi.restoreAllMocks();
-  vi.useRealTimers();
-  if (originalClipboardDescriptor) Object.defineProperty(navigator, "clipboard", originalClipboardDescriptor);
-  else Reflect.deleteProperty(navigator, "clipboard");
-  if (originalShareDescriptor) Object.defineProperty(navigator, "share", originalShareDescriptor);
-  else Reflect.deleteProperty(navigator, "share");
-  if (originalCanShareDescriptor) Object.defineProperty(navigator, "canShare", originalCanShareDescriptor);
-  else Reflect.deleteProperty(navigator, "canShare");
+  restoreProp("clipboard", originalClipboardDescriptor);
+  restoreProp("share", originalShareDescriptor);
+  restoreProp("canShare", originalCanShareDescriptor);
+  restoreProp("userAgentData", originalUaDataDescriptor);
   Reflect.deleteProperty(globalThis, "ClipboardItem");
+});
+
+describe("prefersNativeShare", () => {
+  it("uses the mobile flag from userAgentData when available", () => {
+    setNavigatorProp("userAgentData", { mobile: false, platform: "Windows" });
+    expect(prefersNativeShare()).toBe(false);
+    setNavigatorProp("userAgentData", { mobile: true, platform: "Android" });
+    expect(prefersNativeShare()).toBe(true);
+  });
 });
 
 describe("sharePngBlob", () => {
   const blob = new Blob(["fake-png"], { type: "image/png" });
 
-  it("calls native file share with image-only payload when supported", async () => {
+  it("calls native file share with image-only payload on mobile share environments", async () => {
     const share = vi.fn((_data: ShareData) => Promise.resolve());
     setNavigatorProp("share", share);
     setNavigatorProp("canShare", vi.fn(() => true));
     const clipWrite = vi.fn();
     setNavigatorProp("clipboard", { write: clipWrite });
 
-    const result = await sharePngBlob(blob, "card.png");
+    const result = await sharePngBlob(blob, "card.png", { preferNativeShare: true });
     expect(result).toBe("shared");
     expect(share).toHaveBeenCalledTimes(1);
     const payload = share.mock.calls[0][0];
@@ -48,38 +64,56 @@ describe("sharePngBlob", () => {
     const clipWrite = vi.fn();
     setNavigatorProp("clipboard", { write: clipWrite });
 
-    expect(await sharePngBlob(blob, "card.png")).toBe("cancelled");
+    expect(await sharePngBlob(blob, "card.png", { preferNativeShare: true })).toBe("cancelled");
     expect(clipWrite).not.toHaveBeenCalled();
   });
 
-  it("copies PNG to clipboard when native file share is unavailable (desktop flow)", async () => {
-    setNavigatorProp("share", undefined);
-    setNavigatorProp("canShare", undefined);
-    const clipWrite = vi.fn(() => Promise.resolve());
+  it("desktop goes straight to clipboard without calling the unreliable Windows share panel", async () => {
+    const share = vi.fn(() => Promise.resolve());
+    setNavigatorProp("share", share);
+    setNavigatorProp("canShare", vi.fn(() => true));
+    const clipWrite = vi.fn((_items: Array<{ data: Record<string, Blob | Promise<Blob>> }>) => Promise.resolve());
     setNavigatorProp("clipboard", { write: clipWrite });
-    class ClipboardItemMock {
-      constructor(public data: Record<string, Blob>) {}
-    }
     vi.stubGlobal("ClipboardItem", ClipboardItemMock);
 
-    expect(await sharePngBlob(blob, "card.png")).toBe("copied");
+    expect(await sharePngBlob(blob, "card.png", { preferNativeShare: false })).toBe("copied");
+    expect(share).not.toHaveBeenCalled();
+    expect(clipWrite).toHaveBeenCalledTimes(1);
+    expect(clipWrite.mock.calls[0][0][0].data["image/png"]).toBe(blob);
+  });
+
+  it("falls back to clipboard when native share fails for a non-cancel reason", async () => {
+    const share = vi.fn(() => Promise.reject(new Error("share panel unavailable")));
+    setNavigatorProp("share", share);
+    setNavigatorProp("canShare", vi.fn(() => true));
+    const clipWrite = vi.fn(() => Promise.resolve());
+    setNavigatorProp("clipboard", { write: clipWrite });
+    vi.stubGlobal("ClipboardItem", ClipboardItemMock);
+
+    expect(await sharePngBlob(blob, "card.png", { preferNativeShare: true })).toBe("copied");
     expect(clipWrite).toHaveBeenCalledTimes(1);
   });
 
-  it("falls back to file download when neither share nor clipboard works", async () => {
+  it("retries clipboard with a Promise<Blob> item when the first write is rejected", async () => {
+    const clipWrite = vi
+      .fn((_items: Array<{ data: Record<string, Blob | Promise<Blob>> }>) => Promise.resolve())
+      .mockRejectedValueOnce(new Error("first attempt failed"))
+      .mockResolvedValue(undefined);
+    setNavigatorProp("clipboard", { write: clipWrite });
+    vi.stubGlobal("ClipboardItem", ClipboardItemMock);
+
+    expect(await sharePngBlob(blob, "card.png", { preferNativeShare: false })).toBe("copied");
+    expect(clipWrite).toHaveBeenCalledTimes(2);
+    expect(clipWrite.mock.calls[1][0][0].data["image/png"]).toBeInstanceOf(Promise);
+  });
+
+  it("returns manual when clipboard is unavailable instead of silently downloading a file", async () => {
     setNavigatorProp("share", undefined);
     setNavigatorProp("canShare", undefined);
-    const clipWrite = vi.fn(() => Promise.reject(new Error("denied")));
-    setNavigatorProp("clipboard", { write: clipWrite });
-    class ClipboardItemMock {
-      constructor(public data: Record<string, Blob>) {}
-    }
-    vi.stubGlobal("ClipboardItem", ClipboardItemMock);
-    URL.createObjectURL = vi.fn(() => "blob:mock-url");
-    URL.revokeObjectURL = vi.fn();
+    setNavigatorProp("clipboard", undefined);
     const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
 
-    expect(await sharePngBlob(blob, "card.png")).toBe("downloaded");
-    expect(clickSpy).toHaveBeenCalledTimes(1);
+    expect(await sharePngBlob(blob, "card.png", { preferNativeShare: false })).toBe("manual");
+    expect(clickSpy).not.toHaveBeenCalled();
   });
 });

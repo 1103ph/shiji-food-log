@@ -1,10 +1,76 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 
 function localDateKey(date: Date): string {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
+}
+
+async function onboardAndSeedShareData(page: Page) {
+  await page.goto("/");
+  await page.getByLabel("昵称").fill("测试昵称不应上卡片");
+  await page.getByRole("button", { name: "下一步：设置目标" }).click();
+  await page.getByLabel("蛋白质 g").fill("150");
+  await page.getByLabel("碳水 g").fill("200");
+  await page.getByLabel("脂肪 g").fill("60");
+  await page.getByRole("button", { name: "开始记录" }).click();
+  await expect(page.getByRole("heading", { name: "今天", exact: true })).toBeVisible();
+
+  // 向本地 IndexedDB 写入示例的 7 天数据（完全在浏览器本地完成）
+  await page.evaluate(async () => {
+    const weights = [73.1, 73.2, 72.9, 72.8, 72.9, 72.6, 72.5];
+    const calories = [1920, 1980, 1930, 1940, 1960, 1900, 1950];
+    const now = new Date();
+    const keys: string[] = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      keys.push(key);
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open("food-log");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction(["weights", "entries"], "readwrite");
+        keys.forEach((date, i) => {
+          tx.objectStore("weights").put({ date, weightKg: weights[i], createdAt: date, updatedAt: date });
+          tx.objectStore("entries").put({
+            id: `seed-${date}`,
+            date,
+            meal: "lunch",
+            foodId: `seed-food-${date}`,
+            quantity: 1,
+            snapshot: {
+              foodName: "私密示例食物",
+              unit: "份",
+              protein: 150,
+              carbs: 200,
+              fat: 60,
+              calories: calories[i],
+            },
+            createdAt: date,
+            updatedAt: date,
+          });
+        });
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      };
+    });
+  });
+
+  await page.reload();
+  await page.getByRole("link", { name: "历史" }).click();
+  await page.getByRole("button", { name: "分享卡片" }).click();
+  const dialog = page.getByRole("dialog", { name: "分享卡片" });
+  await expect(dialog).toBeVisible();
+  return dialog;
 }
 
 test("records a meal with a chosen quantity, persists it and shows history", async ({ page }) => {
@@ -79,8 +145,12 @@ test("records a meal with a chosen quantity, persists it and shows history", asy
 });
 
 test("exports 1080x1350 share card PNGs for all three content selections", async ({ page }) => {
-  // 模拟支持系统文件分享的环境，拦截 navigator.share 以验证直接转发链路
+  // 模拟手机环境：userAgentData.mobile = true，并拦截 navigator.share 以验证直接转发链路
   await page.addInitScript(() => {
+    Object.defineProperty(navigator, "userAgentData", {
+      value: { mobile: true, platform: "Android" },
+      configurable: true,
+    });
     (window as unknown as { __shareCalls: Array<{ name: string; size: number; type: string }> }).__shareCalls = [];
     Object.defineProperty(navigator, "canShare", {
       value: (data?: ShareData) => Boolean(data?.files?.length),
@@ -100,68 +170,7 @@ test("exports 1080x1350 share card PNGs for all three content selections", async
     });
   });
 
-  await page.goto("/");
-  await page.getByLabel("昵称").fill("测试昵称不应上卡片");
-  await page.getByRole("button", { name: "下一步：设置目标" }).click();
-  await page.getByLabel("蛋白质 g").fill("150");
-  await page.getByLabel("碳水 g").fill("200");
-  await page.getByLabel("脂肪 g").fill("60");
-  await page.getByRole("button", { name: "开始记录" }).click();
-  await expect(page.getByRole("heading", { name: "今天", exact: true })).toBeVisible();
-
-  // 向本地 IndexedDB 写入示例的 7 天数据（完全在浏览器本地完成）
-  await page.evaluate(async () => {
-    const weights = [73.1, 73.2, 72.9, 72.8, 72.9, 72.6, 72.5];
-    const calories = [1920, 1980, 1930, 1940, 1960, 1900, 1950];
-    const now = new Date();
-    const keys: string[] = [];
-    for (let i = 6; i >= 0; i -= 1) {
-      const d = new Date(now);
-      d.setDate(now.getDate() - i);
-      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-      keys.push(key);
-    }
-
-    await new Promise<void>((resolve, reject) => {
-      const request = indexedDB.open("food-log");
-      request.onerror = () => reject(request.error);
-      request.onsuccess = () => {
-        const db = request.result;
-        const tx = db.transaction(["weights", "entries"], "readwrite");
-        keys.forEach((date, i) => {
-          tx.objectStore("weights").put({ date, weightKg: weights[i], createdAt: date, updatedAt: date });
-          tx.objectStore("entries").put({
-            id: `seed-${date}`,
-            date,
-            meal: "lunch",
-            foodId: `seed-food-${date}`,
-            quantity: 1,
-            snapshot: {
-              foodName: "私密示例食物",
-              unit: "份",
-              protein: 150,
-              carbs: 200,
-              fat: 60,
-              calories: calories[i],
-            },
-            createdAt: date,
-            updatedAt: date,
-          });
-        });
-        tx.oncomplete = () => {
-          db.close();
-          resolve();
-        };
-        tx.onerror = () => reject(tx.error);
-      };
-    });
-  });
-
-  await page.reload();
-  await page.getByRole("link", { name: "历史" }).click();
-  await page.getByRole("button", { name: "分享卡片" }).click();
-  const dialog = page.getByRole("dialog", { name: "分享卡片" });
-  await expect(dialog).toBeVisible();
+  const dialog = await onboardAndSeedShareData(page);
 
   const preview = dialog.locator(".share-sheet__preview");
   await expect(preview).toContainText("1,940");
@@ -207,4 +216,36 @@ test("exports 1080x1350 share card PNGs for all three content selections", async
   await expect(dialog.getByRole("button", { name: "分享图片" })).toBeEnabled();
   await expect(preview).not.toContainText("日均摄入");
   await savePng("test-results/share-only-weight.png");
+});
+
+test("desktop copies the share card image to clipboard and offers open-wechat shortcut", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  const dialog = await onboardAndSeedShareData(page);
+
+  const downloads: string[] = [];
+  page.on("download", (download) => downloads.push(download.suggestedFilename()));
+
+  await dialog.getByRole("button", { name: "分享图片" }).click();
+  await expect(dialog.getByRole("status")).toContainText("图片已复制");
+  const openWechat = dialog.getByRole("link", { name: /打开微信/ });
+  await expect(openWechat).toHaveAttribute("href", "weixin://");
+  await expect(dialog.getByRole("button", { name: "重新复制图片" })).toBeEnabled();
+
+  const clipboardImage = await page.evaluate(async () => {
+    const items = await navigator.clipboard.read();
+    const item = items.find((entry) => entry.types.includes("image/png"));
+    if (!item) return null;
+    const blob = await item.getType("image/png");
+    const head = Array.from(new Uint8Array(await blob.arrayBuffer()).slice(0, 8));
+    return { size: blob.size, type: blob.type, head };
+  });
+  expect(clipboardImage).not.toBeNull();
+  expect(clipboardImage!.type).toBe("image/png");
+  expect(clipboardImage!.size).toBeGreaterThan(10_000);
+  // PNG 文件头
+  expect(clipboardImage!.head).toEqual([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  // 桌面端主按钮不再触发下载
+  expect(downloads).toHaveLength(0);
+
+  await page.screenshot({ path: "test-results/share-sheet-desktop.png" });
 });

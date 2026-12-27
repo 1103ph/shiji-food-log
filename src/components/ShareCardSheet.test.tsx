@@ -3,21 +3,41 @@ import userEvent from "@testing-library/user-event";
 import { addDays, todayKey } from "../domain/date";
 import { repository } from "../data/repository";
 import { ShareCardSheet } from "./ShareCardSheet";
-import { downloadShareCardPng, shareShareCardPng } from "./exportShareCard";
+import {
+  blobToDataUrl,
+  buildShareCardFilename,
+  downloadShareCardPng,
+  sharePngBlob,
+  svgToPngBlob,
+} from "./exportShareCard";
 
 vi.mock("./exportShareCard", () => ({
+  blobToDataUrl: vi.fn(() => Promise.resolve("data:image/png;base64,MANUAL")),
+  buildShareCardFilename: vi.fn(() => "食记-分享卡片.png"),
   downloadShareCardPng: vi.fn(() => Promise.resolve()),
-  shareShareCardPng: vi.fn(() => Promise.resolve("shared")),
+  sharePngBlob: vi.fn(() => Promise.resolve("shared")),
+  svgToPngBlob: vi.fn(() => Promise.resolve(new Blob(["fake-png"], { type: "image/png" }))),
 }));
 
 const mockedDownload = vi.mocked(downloadShareCardPng);
-const mockedShare = vi.mocked(shareShareCardPng);
+const mockedSharePngBlob = vi.mocked(sharePngBlob);
+const mockedSvgToPngBlob = vi.mocked(svgToPngBlob);
+const mockedBlobToDataUrl = vi.mocked(blobToDataUrl);
+const mockedFilename = vi.mocked(buildShareCardFilename);
 
 beforeEach(async () => {
   mockedDownload.mockReset();
   mockedDownload.mockResolvedValue(undefined);
-  mockedShare.mockReset();
-  mockedShare.mockResolvedValue("shared");
+  mockedSvgToPngBlob.mockReset();
+  mockedSvgToPngBlob.mockResolvedValue(new Blob(["fake-png"], { type: "image/png" }));
+  mockedSharePngBlob.mockReset();
+  mockedSharePngBlob.mockResolvedValue("shared");
+  mockedBlobToDataUrl.mockReset();
+  mockedBlobToDataUrl.mockResolvedValue("data:image/png;base64,MANUAL");
+  mockedFilename.mockReset();
+  mockedFilename.mockReturnValue("食记-分享卡片.png");
+  URL.createObjectURL = vi.fn(() => "blob:mock-url");
+  URL.revokeObjectURL = vi.fn();
   await repository.clearAllData();
   const today = todayKey();
   const food = await repository.saveFood({
@@ -78,25 +98,25 @@ describe("ShareCardSheet", () => {
     expect(shareButton).toBeDisabled();
     expect(saveLink).toBeDisabled();
     await user.click(shareButton);
-    expect(mockedShare).not.toHaveBeenCalled();
+    expect(mockedSharePngBlob).not.toHaveBeenCalled();
 
-    // 仅体重并直接分享
+    // 仅体重并直接分享（系统分享面板路径）
     await user.click(weightCheckbox);
     expect(previewSvgText()).toContain("当前体重");
     expect(previewSvgText()).not.toContain("日均摄入");
 
     await user.click(shareButton);
-    await waitFor(() => expect(mockedShare).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(mockedSharePngBlob).toHaveBeenCalledTimes(1));
     expect(mockedDownload).not.toHaveBeenCalled();
-    expect(mockedShare.mock.calls[0][0]).toContain("当前体重");
+    expect(mockedSvgToPngBlob.mock.calls[0][0]).toContain("当前体重");
     expect(await screen.findByText("已唤起系统分享，可直接选择微信等应用发送")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "近 14 天" }));
     expect(screen.getByRole("button", { name: "近 14 天" })).toHaveAttribute("aria-pressed", "true");
   });
 
-  it("shows clipboard instruction on desktop copy outcome and supports explicit save", async () => {
-    mockedShare.mockResolvedValueOnce("copied");
+  it("shows clipboard guidance with open-wechat action on desktop copy outcome and supports explicit save", async () => {
+    mockedSharePngBlob.mockResolvedValueOnce("copied");
     const user = userEvent.setup();
     render(<ShareCardSheet onClose={vi.fn()} />);
 
@@ -105,14 +125,39 @@ describe("ShareCardSheet", () => {
     expect(
       await screen.findByText("图片已复制，去微信聊天框按 Ctrl+V 粘贴即可发送"),
     ).toBeInTheDocument();
+    const openWechat = screen.getByRole("link", { name: /打开微信/ });
+    expect(openWechat).toHaveAttribute("href", "weixin://");
+    expect(screen.getByRole("button", { name: "重新复制图片" })).toBeEnabled();
+
+    // 更改范围后，上一次的分享结果提示应被清除
+    await user.click(screen.getByRole("button", { name: "近 14 天" }));
+    expect(screen.queryByRole("link", { name: /打开微信/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "分享图片" })).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "仅保存到设备" }));
     await waitFor(() => expect(mockedDownload).toHaveBeenCalledTimes(1));
     expect(await screen.findByText("已保存 1080 × 1350 PNG 图片")).toBeInTheDocument();
   });
 
+  it("offers a right-click copy fallback image when clipboard is unavailable", async () => {
+    mockedSharePngBlob.mockResolvedValueOnce("manual");
+    const user = userEvent.setup();
+    render(<ShareCardSheet onClose={vi.fn()} />);
+
+    await waitFor(() => expect(previewSvgText()).toContain("当前体重"));
+    await user.click(screen.getByRole("button", { name: "分享图片" }));
+
+    expect(
+      await screen.findByText("自动复制未成功：请在下方图片上右键选择「复制图片」，再到微信按 Ctrl+V 发送"),
+    ).toBeInTheDocument();
+    const fallbackImage = screen.getByRole("img", { name: "分享卡片图片，可右键复制" });
+    expect(fallbackImage).toHaveAttribute("src", "data:image/png;base64,MANUAL");
+    expect(mockedBlobToDataUrl).toHaveBeenCalledTimes(1);
+    expect(mockedDownload).not.toHaveBeenCalled();
+  });
+
   it("shows an error message when share fails unexpectedly", async () => {
-    mockedShare.mockRejectedValueOnce(new Error("encode failed"));
+    mockedSvgToPngBlob.mockRejectedValueOnce(new Error("encode failed"));
     const user = userEvent.setup();
     render(<ShareCardSheet onClose={vi.fn()} />);
 
