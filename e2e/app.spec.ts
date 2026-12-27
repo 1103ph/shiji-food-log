@@ -79,6 +79,27 @@ test("records a meal with a chosen quantity, persists it and shows history", asy
 });
 
 test("exports 1080x1350 share card PNGs for all three content selections", async ({ page }) => {
+  // 模拟支持系统文件分享的环境，拦截 navigator.share 以验证直接转发链路
+  await page.addInitScript(() => {
+    (window as unknown as { __shareCalls: Array<{ name: string; size: number; type: string }> }).__shareCalls = [];
+    Object.defineProperty(navigator, "canShare", {
+      value: (data?: ShareData) => Boolean(data?.files?.length),
+      configurable: true,
+    });
+    Object.defineProperty(navigator, "share", {
+      value: async (data?: ShareData) => {
+        const file = data?.files?.[0];
+        if (!file) throw new Error("no file in share payload");
+        (window as unknown as { __shareCalls: Array<{ name: string; size: number; type: string }> }).__shareCalls.push({
+          name: file.name,
+          size: file.size,
+          type: file.type,
+        });
+      },
+      configurable: true,
+    });
+  });
+
   await page.goto("/");
   await page.getByLabel("昵称").fill("测试昵称不应上卡片");
   await page.getByRole("button", { name: "下一步：设置目标" }).click();
@@ -147,9 +168,20 @@ test("exports 1080x1350 share card PNGs for all three content selections", async
   await expect(preview).not.toContainText("测试昵称不应上卡片");
   await expect(preview).not.toContainText("私密示例食物");
 
+  // 1. 验证「分享图片」直接走系统分享接口，不产生下载文件
+  await dialog.getByRole("button", { name: "分享图片" }).click();
+  await expect(dialog.getByRole("status")).toContainText("已唤起系统分享");
+  const shareCalls = await page.evaluate(
+    () => (window as unknown as { __shareCalls: Array<{ name: string; size: number; type: string }> }).__shareCalls,
+  );
+  expect(shareCalls).toHaveLength(1);
+  expect(shareCalls[0].type).toBe("image/png");
+  expect(shareCalls[0].name).toContain("食记-分享卡片");
+  expect(shareCalls[0].size).toBeGreaterThan(10_000);
+
   const savePng = async (filename: string) => {
     const downloadPromise = page.waitForEvent("download");
-    await dialog.getByRole("button", { name: "保存图片" }).click();
+    await dialog.getByRole("button", { name: "仅保存到设备" }).click();
     const download = await downloadPromise;
     expect(download.suggestedFilename()).toContain("食记-分享卡片");
     await download.saveAs(filename);
@@ -168,10 +200,11 @@ test("exports 1080x1350 share card PNGs for all three content selections", async
   await savePng("test-results/share-only-diet.png");
 
   await dialog.getByRole("checkbox", { name: "饮食" }).click();
-  await expect(dialog.getByRole("button", { name: "保存图片" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "分享图片" })).toBeDisabled();
+  await expect(dialog.getByRole("button", { name: "仅保存到设备" })).toBeDisabled();
 
   await dialog.getByRole("checkbox", { name: "体重" }).click();
-  await expect(dialog.getByRole("button", { name: "保存图片" })).toBeEnabled();
+  await expect(dialog.getByRole("button", { name: "分享图片" })).toBeEnabled();
   await expect(preview).not.toContainText("日均摄入");
   await savePng("test-results/share-only-weight.png");
 });

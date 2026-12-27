@@ -111,6 +111,10 @@ describe("buildShareCardSvg", () => {
     expect(svg).toContain("1,940");
     expect(svg).toContain("72.5");
     expect(svg).not.toContain("每日数据");
+    // 左下角 App 品牌图标水印
+    expect(svg).toContain("#2F4F3E");
+    expect(svg).toContain("#DA7A5B");
+    expect(svg).toContain("食记");
   });
 
   it("hides weight module for diet-only selection", () => {

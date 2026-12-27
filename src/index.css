@@ -2602,3 +2602,36 @@ h2 {
   font-size: 13px;
   text-align: center;
 }
+.share-download-link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+  margin-top: 10px;
+  padding: 6px 0 0;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.share-download-link:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.share-status--hint {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: #e9f1e8;
+  font-weight: 600;
+}
+.share-sheet__footer {
+  bottom: -10px;
+}
+
+.share-download-link {
+  padding: 8px 0 6px;
+}

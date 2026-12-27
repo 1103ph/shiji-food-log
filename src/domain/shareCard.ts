@@ -244,9 +244,25 @@ function svgHairline(y: number, opacity = 0.12, x1 = LEFT, x2 = RIGHT): string {
 
 function buildHeader(model: ShareCardModel): string {
   return `
-    ${svgText(LEFT, 114, "食记", { size: 38, fill: "#EFECE4", family: SERIF, weight: 600, spacing: 5 })}
-    ${svgText(RIGHT, 112, model.dateRangeLabel, { size: 29, fill: "#B9C8BD", family: NUM, anchor: "end", spacing: 1 })}
+    ${svgText(LEFT, 114, model.dateRangeLabel, { size: 30, fill: "#C3CEC4", family: NUM, spacing: 1 })}
     ${svgHairline(146)}`;
+}
+
+/** 左下角 App 品牌标识（与 pwa 图标一致的纯矢量几何图形 + 字标）。 */
+function buildBrandFooter(): string {
+  const x = LEFT;
+  const y = 1234;
+  const cx = x + 27;
+  const cy = y + 27;
+  return `
+    <g>
+      <rect x="${x}" y="${y}" width="54" height="54" rx="13" fill="#F4F1E9"/>
+      <circle cx="${cx}" cy="${cy}" r="22.5" fill="#2F4F3E"/>
+      <circle cx="${cx}" cy="${cy}" r="12.4" fill="#F4F1E9"/>
+      <ellipse cx="${cx}" cy="${cy - 4.6}" rx="7" ry="4.4" fill="#B6C97A"/>
+      <circle cx="${cx}" cy="${cy + 5.7}" r="4.8" fill="#DA7A5B"/>
+      ${svgText(x + 70, y + 38, "食记", { size: 33, fill: "#EFECE4", family: SERIF, weight: 600, spacing: 5 })}
+    </g>`;
 }
 
 function buildDates(model: ShareCardModel, baselineY: number, fill = MUTED): string {
@@ -454,73 +470,73 @@ export function buildShareCardSvg(model: ShareCardModel): string {
 
   if (selection.diet && selection.weight) {
     body = `
-      ${svgText(LEFT, 208, "当前体重", { size: 24, fill: SUB, spacing: 5 })}
-      ${svgText(556, 208, "日均摄入", { size: 24, fill: SUB, spacing: 5 })}
-      <line x1="510" y1="176" x2="510" y2="374" stroke="#EFECE4" stroke-opacity="0.11" stroke-width="1"/>
+      ${svgText(LEFT, 202, "当前体重", { size: 24, fill: SUB, spacing: 5 })}
+      ${svgText(556, 202, "日均摄入", { size: 24, fill: SUB, spacing: 5 })}
+      <line x1="510" y1="170" x2="510" y2="360" stroke="#EFECE4" stroke-opacity="0.11" stroke-width="1"/>
       ${
         weight
-          ? `<text x="${LEFT}" y="326" font-family="${NUM}" font-size="122" fill="${INK}" letter-spacing="-3">${formatKg(weight.current)}<tspan dx="14" font-family="${SANS}" font-size="30" fill="${SUB}" letter-spacing="0">kg</tspan></text>`
-          : svgText(LEFT, 326, "—", { size: 112, fill: INK, family: NUM })
+          ? `<text x="${LEFT}" y="316" font-family="${NUM}" font-size="118" fill="${INK}" letter-spacing="-3">${formatKg(weight.current)}<tspan dx="14" font-family="${SANS}" font-size="30" fill="${SUB}" letter-spacing="0">kg</tspan></text>`
+          : svgText(LEFT, 316, "—", { size: 108, fill: INK, family: NUM })
       }
       ${
         diet && diet.avgCalories !== null
-          ? `<text x="556" y="326" font-family="${NUM}" font-size="112" fill="${INK}" letter-spacing="-3">${avgCaloriesText}<tspan dx="12" font-family="${SANS}" font-size="24" fill="${SUB}" letter-spacing="0">kcal / 天</tspan></text>`
-          : svgText(556, 326, "—", { size: 112, fill: INK, family: NUM })
+          ? `<text x="556" y="316" font-family="${NUM}" font-size="110" fill="${INK}" letter-spacing="-3">${avgCaloriesText}<tspan dx="12" font-family="${SANS}" font-size="24" fill="${SUB}" letter-spacing="0">kcal / 天</tspan></text>`
+          : svgText(556, 316, "—", { size: 108, fill: INK, family: NUM })
       }
       ${
         weight && weight.delta !== null
-          ? `<text x="${LEFT}" y="376" font-family="${SANS}" font-size="21" fill="${MUTED}">区间变化<tspan dx="12" font-family="${NUM}" font-size="30" fill="${LIME}">${weight.delta > 0 ? "+" : ""}${formatKg(weight.delta)} kg</tspan></text>`
-          : svgText(LEFT, 376, weight ? "仅 1 次记录" : "区间暂无体重", { size: 21, fill: MUTED })
+          ? `<text x="${LEFT}" y="364" font-family="${SANS}" font-size="21" fill="${MUTED}">区间变化<tspan dx="12" font-family="${NUM}" font-size="30" fill="${LIME}">${weight.delta > 0 ? "+" : ""}${formatKg(weight.delta)} kg</tspan></text>`
+          : svgText(LEFT, 364, weight ? "仅 1 次记录" : "区间暂无体重", { size: 21, fill: MUTED })
       }
-      ${svgText(556, 376, `已记录 ${diet?.recordedDays ?? 0} 天`, { size: 21, fill: MUTED })}
+      ${svgText(556, 364, `已记录 ${diet?.recordedDays ?? 0} 天`, { size: 21, fill: MUTED })}
 
-      ${buildColumnGuides(model, 460, 1054)}
-      ${svgText(LEFT, 444, "每日体重", { size: 22, fill: SUB, spacing: 4 })}
-      ${buildWeightCurve(model, 466, 704, { lineWidth: 3.2 })}
+      ${buildColumnGuides(model, 446, 994)}
+      ${svgText(LEFT, 434, "每日体重", { size: 22, fill: SUB, spacing: 4 })}
+      ${buildWeightCurve(model, 452, 682, { lineWidth: 3.2 })}
 
-      <text x="${LEFT}" y="770" font-family="${SANS}" font-size="22" fill="${SUB}" letter-spacing="4">每日热量</text>
-      ${buildLegend(771, `日均 ${avgCaloriesText} kcal`, 20)}
-      ${buildCalorieBars(model, 794, 1054)}
-      ${buildDates(model, 1104)}
+      <text x="${LEFT}" y="748" font-family="${SANS}" font-size="22" fill="${SUB}" letter-spacing="4">每日热量</text>
+      ${buildLegend(749, `日均 ${avgCaloriesText} kcal`, 20)}
+      ${buildCalorieBars(model, 774, 994)}
 
-      ${buildMacroBar(1150, 7, diet)}
-      ${macroColumns(model, 1210, 1268, { numSize: 48 })}
+      ${buildDates(model, 1042)}
+      ${buildMacroBar(1086, 7, diet)}
+      ${macroColumns(model, 1140, 1194, { numSize: 44 })}
     `;
   } else if (selection.weight) {
     body = `
-      ${svgText(LEFT, 214, "当前体重", { size: 24, fill: SUB, spacing: 5 })}
-      ${svgText(RIGHT, 214, "区间变化", { size: 24, fill: SUB, anchor: "end", spacing: 5 })}
+      ${svgText(LEFT, 210, "当前体重", { size: 24, fill: SUB, spacing: 5 })}
+      ${svgText(RIGHT, 210, "区间变化", { size: 24, fill: SUB, anchor: "end", spacing: 5 })}
       ${
         weight
-          ? `<text x="${LEFT}" y="434" font-family="${NUM}" font-size="232" fill="${INK}" letter-spacing="-3">${formatKg(weight.current)}<tspan dx="18" font-family="${SANS}" font-size="40" fill="${SUB}" letter-spacing="0">kg</tspan></text>`
-          : svgText(LEFT, 434, "—", { size: 180, fill: INK, family: NUM })
+          ? `<text x="${LEFT}" y="428" font-family="${NUM}" font-size="226" fill="${INK}" letter-spacing="-3">${formatKg(weight.current)}<tspan dx="18" font-family="${SANS}" font-size="40" fill="${SUB}" letter-spacing="0">kg</tspan></text>`
+          : svgText(LEFT, 428, "—", { size: 176, fill: INK, family: NUM })
       }
       ${
         weight && weight.delta !== null
-          ? `<text x="${RIGHT}" y="424" text-anchor="end" font-family="${NUM}" font-size="72" fill="${LIME}">${weight.delta > 0 ? "+" : ""}${formatKg(weight.delta)}<tspan dx="10" font-size="28" fill="${LIME}">kg</tspan></text>`
+          ? `<text x="${RIGHT}" y="418" text-anchor="end" font-family="${NUM}" font-size="72" fill="${LIME}">${weight.delta > 0 ? "+" : ""}${formatKg(weight.delta)}<tspan dx="10" font-size="28" fill="${LIME}">kg</tspan></text>`
           : ""
       }
-      ${buildWeightCurve(model, 530, 1156, { lineWidth: 3.5, showAllDots: true })}
-      ${buildDates(model, 1216)}
+      ${buildWeightCurve(model, 510, 1124, { lineWidth: 3.5, showAllDots: true })}
+      ${buildDates(model, 1174)}
     `;
   } else if (selection.diet) {
     body = `
-      ${svgText(LEFT, 214, "日均摄入", { size: 24, fill: SUB, spacing: 5 })}
-      ${svgText(RIGHT, 214, `已记录 ${diet?.recordedDays ?? 0} 天`, { size: 23, fill: MUTED, anchor: "end", spacing: 2 })}
+      ${svgText(LEFT, 210, "日均摄入", { size: 24, fill: SUB, spacing: 5 })}
+      ${svgText(RIGHT, 210, `已记录 ${diet?.recordedDays ?? 0} 天`, { size: 23, fill: MUTED, anchor: "end", spacing: 2 })}
       ${
         diet && diet.avgCalories !== null
-          ? `<text x="${LEFT}" y="428" font-family="${NUM}" font-size="206" fill="${INK}" letter-spacing="-4">${avgCaloriesText}<tspan dx="18" font-family="${SANS}" font-size="36" fill="${SUB}" letter-spacing="0">kcal / 天</tspan></text>`
-          : svgText(LEFT, 428, "—", { size: 160, fill: INK, family: NUM })
+          ? `<text x="${LEFT}" y="420" font-family="${NUM}" font-size="202" fill="${INK}" letter-spacing="-4">${avgCaloriesText}<tspan dx="18" font-family="${SANS}" font-size="36" fill="${SUB}" letter-spacing="0">kcal / 天</tspan></text>`
+          : svgText(LEFT, 420, "—", { size: 158, fill: INK, family: NUM })
       }
-      ${svgHairline(504)}
-      ${buildMacroBar(532, 8, diet)}
-      ${macroColumns(model, 608, 690, { numSize: 74, showKcal: true })}
-      ${svgHairline(768)}
+      ${svgHairline(494)}
+      ${buildMacroBar(520, 8, diet)}
+      ${macroColumns(model, 592, 670, { numSize: 70, showKcal: true })}
+      ${svgHairline(752)}
 
-      <text x="${LEFT}" y="836" font-family="${SANS}" font-size="24" fill="${SUB}" letter-spacing="5">每日摄入</text>
-      ${buildLegend(837, `日均 ${avgCaloriesText}`, 22)}
-      ${buildCalorieBars(model, 862, 1190)}
-      ${buildDates(model, 1238)}
+      <text x="${LEFT}" y="812" font-family="${SANS}" font-size="24" fill="${SUB}" letter-spacing="5">每日摄入</text>
+      ${buildLegend(813, `日均 ${avgCaloriesText}`, 22)}
+      ${buildCalorieBars(model, 838, 1122)}
+      ${buildDates(model, 1168)}
     `;
   }
 
@@ -544,5 +560,6 @@ export function buildShareCardSvg(model: ShareCardModel): string {
   <rect x="0" y="0" width="${SHARE_CARD_WIDTH}" height="${SHARE_CARD_HEIGHT}" fill="url(#bgGrad)"/>
   ${buildHeader(model)}
   ${body}
+  ${buildBrandFooter()}
 </svg>`;
 }

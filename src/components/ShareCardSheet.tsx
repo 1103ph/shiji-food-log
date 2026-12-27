@@ -1,12 +1,12 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { Download } from "lucide-react";
+import { Download, Share2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { repository } from "../data/repository";
 import { addDays, todayKey } from "../domain/date";
 import { summarizeEntriesByDate } from "../domain/history";
 import { buildShareCardModel, buildShareCardSvg, type ShareRangeDays } from "../domain/shareCard";
 import { Modal } from "./Modal";
-import { downloadShareCardPng } from "./exportShareCard";
+import { downloadShareCardPng, shareShareCardPng, type ShareOutcome } from "./exportShareCard";
 
 interface ShareCardSheetProps {
   onClose: () => void;
@@ -18,13 +18,26 @@ const rangeOptions: Array<{ value: ShareRangeDays; label: string }> = [
   { value: 30, label: "近 30 天" },
 ];
 
+function outcomeMessage(outcome: ShareOutcome): string {
+  switch (outcome) {
+    case "shared":
+      return "已唤起系统分享，可直接选择微信等应用发送";
+    case "copied":
+      return "图片已复制，去微信聊天框按 Ctrl+V 粘贴即可发送";
+    case "downloaded":
+      return "当前环境不支持直接分享，已为你保存图片";
+    case "cancelled":
+      return "";
+  }
+}
+
 export function ShareCardSheet({ onClose }: ShareCardSheetProps) {
   const entries = useLiveQuery(() => repository.getAllEntries(), []);
   const weightRecords = useLiveQuery(() => repository.getWeightRecords(), []);
   const [range, setRange] = useState<ShareRangeDays>(7);
   const [diet, setDiet] = useState(true);
   const [weight, setWeight] = useState(true);
-  const [exporting, setExporting] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState("");
 
   const summaries = useMemo(() => summarizeEntriesByDate(entries ?? []), [entries]);
@@ -41,19 +54,33 @@ export function ShareCardSheet({ onClose }: ShareCardSheetProps) {
     return buildShareCardSvg(model);
   }, [summaries, weightRecords, startDate, diet, weight]);
 
-  const canSave = (diet || weight) && !exporting;
+  const canUse = (diet || weight) && !busy;
 
-  const handleSave = async () => {
-    if (!canSave) return;
-    setExporting(true);
+  const handleShare = async () => {
+    if (!canUse) return;
+    setBusy(true);
     setStatus("");
     try {
-      await downloadShareCardPng(svgMarkup, startDate, todayKey());
-      setStatus("已生成 1080 × 1350 PNG 图片");
+      const outcome = await shareShareCardPng(svgMarkup, startDate, todayKey());
+      setStatus(outcomeMessage(outcome));
     } catch {
       setStatus("图片生成失败，请重试");
     } finally {
-      setExporting(false);
+      setBusy(false);
+    }
+  };
+
+  const handleSave = async () => {
+    if (!canUse) return;
+    setBusy(true);
+    setStatus("");
+    try {
+      await downloadShareCardPng(svgMarkup, startDate, todayKey());
+      setStatus("已保存 1080 × 1350 PNG 图片");
+    } catch {
+      setStatus("图片生成失败，请重试");
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -103,18 +130,27 @@ export function ShareCardSheet({ onClose }: ShareCardSheetProps) {
 
         <div className="share-sheet__footer">
           {status ? (
-            <p className="share-status" role="status">
+            <p className={`share-status${status.includes("Ctrl+V") ? " share-status--hint" : ""}`} role="status">
               {status}
             </p>
           ) : null}
           <button
             className="primary-button share-save-button"
             type="button"
-            disabled={!canSave}
+            disabled={!canUse}
+            onClick={handleShare}
+          >
+            <Share2 size={18} />
+            {busy ? "正在生成…" : "分享图片"}
+          </button>
+          <button
+            className="share-download-link"
+            type="button"
+            disabled={!canUse}
             onClick={handleSave}
           >
-            <Download size={18} />
-            {exporting ? "正在生成…" : "保存图片"}
+            <Download size={14} />
+            仅保存到设备
           </button>
         </div>
       </div>
