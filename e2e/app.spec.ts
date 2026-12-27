@@ -77,3 +77,101 @@ test("records a meal with a chosen quantity, persists it and shows history", asy
   await expect(page.getByText("体重趋势 · 近 7 天")).toBeVisible();
   await page.screenshot({ path: "test-results/history-page.png", fullPage: true });
 });
+
+test("exports 1080x1350 share card PNGs for all three content selections", async ({ page }) => {
+  await page.goto("/");
+  await page.getByLabel("昵称").fill("测试昵称不应上卡片");
+  await page.getByRole("button", { name: "下一步：设置目标" }).click();
+  await page.getByLabel("蛋白质 g").fill("150");
+  await page.getByLabel("碳水 g").fill("200");
+  await page.getByLabel("脂肪 g").fill("60");
+  await page.getByRole("button", { name: "开始记录" }).click();
+  await expect(page.getByRole("heading", { name: "今天", exact: true })).toBeVisible();
+
+  // 向本地 IndexedDB 写入示例的 7 天数据（完全在浏览器本地完成）
+  await page.evaluate(async () => {
+    const weights = [73.1, 73.2, 72.9, 72.8, 72.9, 72.6, 72.5];
+    const calories = [1920, 1980, 1930, 1940, 1960, 1900, 1950];
+    const now = new Date();
+    const keys: string[] = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      keys.push(key);
+    }
+
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open("food-log");
+      request.onerror = () => reject(request.error);
+      request.onsuccess = () => {
+        const db = request.result;
+        const tx = db.transaction(["weights", "entries"], "readwrite");
+        keys.forEach((date, i) => {
+          tx.objectStore("weights").put({ date, weightKg: weights[i], createdAt: date, updatedAt: date });
+          tx.objectStore("entries").put({
+            id: `seed-${date}`,
+            date,
+            meal: "lunch",
+            foodId: `seed-food-${date}`,
+            quantity: 1,
+            snapshot: {
+              foodName: "私密示例食物",
+              unit: "份",
+              protein: 150,
+              carbs: 200,
+              fat: 60,
+              calories: calories[i],
+            },
+            createdAt: date,
+            updatedAt: date,
+          });
+        });
+        tx.oncomplete = () => {
+          db.close();
+          resolve();
+        };
+        tx.onerror = () => reject(tx.error);
+      };
+    });
+  });
+
+  await page.reload();
+  await page.getByRole("link", { name: "历史" }).click();
+  await page.getByRole("button", { name: "分享卡片" }).click();
+  const dialog = page.getByRole("dialog", { name: "分享卡片" });
+  await expect(dialog).toBeVisible();
+
+  const preview = dialog.locator(".share-sheet__preview");
+  await expect(preview).toContainText("1,940");
+  await expect(preview).not.toContainText("测试昵称不应上卡片");
+  await expect(preview).not.toContainText("私密示例食物");
+
+  const savePng = async (filename: string) => {
+    const downloadPromise = page.waitForEvent("download");
+    await dialog.getByRole("button", { name: "保存图片" }).click();
+    const download = await downloadPromise;
+    expect(download.suggestedFilename()).toContain("食记-分享卡片");
+    await download.saveAs(filename);
+    const buffer = await (await import("node:fs/promises")).readFile(filename);
+    // PNG 文件头校验 + IHDR 宽高 1080x1350
+    expect(buffer.subarray(0, 8).toString("hex")).toBe("89504e470d0a1a0a");
+    expect(buffer.readUInt32BE(16)).toBe(1080);
+    expect(buffer.readUInt32BE(20)).toBe(1350);
+  };
+
+  await savePng("test-results/share-both.png");
+  await page.screenshot({ path: "test-results/share-sheet-both.png" });
+
+  await dialog.getByRole("checkbox", { name: "体重" }).click();
+  await expect(preview).not.toContainText("当前体重");
+  await savePng("test-results/share-only-diet.png");
+
+  await dialog.getByRole("checkbox", { name: "饮食" }).click();
+  await expect(dialog.getByRole("button", { name: "保存图片" })).toBeDisabled();
+
+  await dialog.getByRole("checkbox", { name: "体重" }).click();
+  await expect(dialog.getByRole("button", { name: "保存图片" })).toBeEnabled();
+  await expect(preview).not.toContainText("日均摄入");
+  await savePng("test-results/share-only-weight.png");
+});

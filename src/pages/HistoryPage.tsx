@@ -1,8 +1,9 @@
 import { useLiveQuery } from "dexie-react-hooks";
-import { ArrowRight, CalendarDays } from "lucide-react";
-import { useMemo, useState } from "react";
+import { ArrowRight, CalendarDays, Share2 } from "lucide-react";
+import { useCallback, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageHeader } from "../components/PageHeader";
+import { ShareCardSheet } from "../components/ShareCardSheet";
 import { TrendChart } from "../components/TrendChart";
 import { WeightChart } from "../components/WeightChart";
 import { repository } from "../data/repository";
@@ -35,6 +36,8 @@ export function HistoryPage() {
   const weightRecords = useLiveQuery(() => repository.getWeightRecords(), []);
   const [range, setRange] = useState<Range>("7");
   const [metric, setMetric] = useState<TrendMetric>("calories");
+  const [showShare, setShowShare] = useState(false);
+  const closeShare = useCallback(() => setShowShare(false), []);
   const end = todayKey();
   const weightList = useMemo(() => weightRecords ?? [], [weightRecords]);
 
@@ -83,6 +86,16 @@ export function HistoryPage() {
         eyebrow="趋势回顾"
         title="历史"
         description="所有饮食记录都保存在本机，查看趋势时不会把未记录日期当成 0。"
+        action={
+          <button
+            type="button"
+            className="secondary-button share-entry-button"
+            onClick={() => setShowShare(true)}
+          >
+            <Share2 size={16} />
+            分享卡片
+          </button>
+        }
       />
 
       <section className="trend-card">
@@ -201,6 +214,8 @@ export function HistoryPage() {
           </div>
         )}
       </section>
+
+      {showShare ? <ShareCardSheet onClose={closeShare} /> : null}
     </div>
   );
 }
